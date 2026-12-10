@@ -1,0 +1,766 @@
+{
+  "date": "2026-12-10",
+  "baselineCommit": "a4a8d07",
+  "scenario": "72 active mouse moves over real visible thumbnails and metadata/menu buttons; playing YouTube; 150 particles; fresh headless profiles; targets and durations vary.",
+  "sessions": {
+    "hover-before": {
+      "durationMs": 8485.467799999999,
+      "targets": [
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "x": 1004.0703125,
+          "y": 387.9375
+        },
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "x": 1004.0703125,
+          "y": 515.03125
+        },
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "x": 1004.0703125,
+          "y": 642.125
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 242.484375,
+          "y": 621.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 276.4296875,
+          "y": 661.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 704.203125,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 760.203125,
+          "y": 623.359375
+        }
+      ],
+      "media": {
+        "time": 11.053044,
+        "paused": false,
+        "ready": 4
+      },
+      "metrics": {
+        "TaskDuration": 2.038069,
+        "ScriptDuration": 0.413856,
+        "LayoutDuration": 0.013932,
+        "RecalcStyleDuration": 0.102631,
+        "LayoutCount": 33,
+        "RecalcStyleCount": 421
+      },
+      "counters": {
+        "queries": {
+          "video,iframe,#movie_player,.html5-video-player": 6
+        },
+        "rects": 80,
+        "styles": 158,
+        "hits": 198,
+        "clears": 400,
+        "clips": 400,
+        "writes": {
+          "visibility": 6
+        },
+        "removes": {
+          "visibility": 6
+        },
+        "maskBuilds": 6,
+        "resize": [],
+        "raf": 1178,
+        "maxPending": 1,
+        "pending": 1,
+        "hidden": false
+      },
+      "trace": {
+        "PrePaint": {
+          "count": 1468,
+          "ms": 91.30100000000031,
+          "long": 0
+        },
+        "HitTest": {
+          "count": 384,
+          "ms": 149.71099999999998,
+          "long": 0
+        },
+        "Paint": {
+          "count": 125,
+          "ms": 26.64799999999999,
+          "long": 0
+        },
+        "Layerize": {
+          "count": 1172,
+          "ms": 100.77500000000028,
+          "long": 0
+        },
+        "FunctionCall": {
+          "count": 2942,
+          "ms": 490.0049999999996,
+          "long": 0
+        },
+        "ThreadControllerImpl::RunTask": {
+          "count": 6019,
+          "ms": 1951.3939999999798,
+          "long": 0
+        }
+      },
+      "protection": {
+        "pixels": 0,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": false,
+          "videoProtection": true,
+          "fullscreenSnow": false
+        },
+        "canvases": 1,
+        "visibility": "visible"
+      }
+    },
+    "hover-control": {
+      "durationMs": 18926.204900000004,
+      "targets": [
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "x": 1004.0703125,
+          "y": 127.546875
+        },
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "x": 1004.0703125,
+          "y": 254.640625
+        },
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "x": 1004.0703125,
+          "y": 381.734375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 242.484375,
+          "y": 621.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 276.4296875,
+          "y": 661.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 704.203125,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 760.203125,
+          "y": 623.359375
+        }
+      ],
+      "media": {
+        "time": 21.478181,
+        "paused": false,
+        "ready": 4
+      },
+      "metrics": {
+        "TaskDuration": 5.594736,
+        "ScriptDuration": 0.851211,
+        "LayoutDuration": 0.019346,
+        "RecalcStyleDuration": 0.162069,
+        "LayoutCount": 27,
+        "RecalcStyleCount": 415
+      },
+      "counters": {
+        "queries": {},
+        "rects": 0,
+        "styles": 0,
+        "hits": 0,
+        "clears": 900,
+        "clips": 0,
+        "writes": {},
+        "removes": {},
+        "maskBuilds": 0,
+        "resize": [],
+        "raf": 2676,
+        "maxPending": 1,
+        "pending": 1,
+        "hidden": false
+      },
+      "trace": {
+        "PrePaint": {
+          "count": 2766,
+          "ms": 217.0249999999994,
+          "long": 0
+        },
+        "HitTest": {
+          "count": 297,
+          "ms": 134.71900000000002,
+          "long": 0
+        },
+        "Paint": {
+          "count": 115,
+          "ms": 34.562000000000005,
+          "long": 0
+        },
+        "Layerize": {
+          "count": 2668,
+          "ms": 155.08999999999975,
+          "long": 0
+        },
+        "FunctionCall": {
+          "count": 5292,
+          "ms": 1001.951999999999,
+          "long": 0
+        },
+        "ThreadControllerImpl::RunTask": {
+          "count": 12865,
+          "ms": 5342.551999999998,
+          "long": 1
+        }
+      },
+      "protection": {
+        "pixels": 2234,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": false,
+          "videoProtection": false,
+          "fullscreenSnow": false
+        },
+        "canvases": 1,
+        "visibility": "visible"
+      }
+    },
+    "hover-after": {
+      "durationMs": 8505.0153,
+      "targets": [
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "x": 1004.0703125,
+          "y": 127.546875
+        },
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "x": 1004.0703125,
+          "y": 254.640625
+        },
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "x": 1004.0703125,
+          "y": 381.734375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 242.484375,
+          "y": 621.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 276.4296875,
+          "y": 661.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 704.203125,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 760.203125,
+          "y": 623.359375
+        }
+      ],
+      "media": {
+        "time": 11.088529,
+        "paused": false,
+        "ready": 4
+      },
+      "metrics": {
+        "TaskDuration": 2.162452,
+        "ScriptDuration": 0.351221,
+        "LayoutDuration": 0.013009,
+        "RecalcStyleDuration": 0.104118,
+        "LayoutCount": 27,
+        "RecalcStyleCount": 418
+      },
+      "counters": {
+        "queries": {},
+        "rects": 11,
+        "styles": 0,
+        "hits": 0,
+        "clears": 406,
+        "clips": 406,
+        "writes": {},
+        "removes": {},
+        "maskBuilds": 0,
+        "resize": [],
+        "raf": 1205,
+        "maxPending": 1,
+        "pending": 1,
+        "hidden": false
+      },
+      "trace": {
+        "PrePaint": {
+          "count": 1292,
+          "ms": 97.1960000000003,
+          "long": 0
+        },
+        "HitTest": {
+          "count": 185,
+          "ms": 73.63400000000003,
+          "long": 0
+        },
+        "Paint": {
+          "count": 109,
+          "ms": 22.730999999999995,
+          "long": 0
+        },
+        "Layerize": {
+          "count": 1194,
+          "ms": 85.54100000000021,
+          "long": 0
+        },
+        "FunctionCall": {
+          "count": 2916,
+          "ms": 415.6609999999997,
+          "long": 0
+        },
+        "ThreadControllerImpl::RunTask": {
+          "count": 6144,
+          "ms": 1970.9809999999775,
+          "long": 0
+        }
+      },
+      "protection": {
+        "pixels": 0,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": false,
+          "videoProtection": true,
+          "fullscreenSnow": false
+        },
+        "canvases": 1,
+        "visibility": "visible"
+      }
+    },
+    "hover-buttons-control": {
+      "durationMs": 9817.021499999999,
+      "targets": [
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "card": "YT-LOCKUP-VIEW-MODEL",
+          "x": 1004.0703125,
+          "y": 127.546875
+        },
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "card": "YT-LOCKUP-VIEW-MODEL",
+          "x": 1004.0703125,
+          "y": 523.03125
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 242.484375,
+          "y": 621.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 276.4296875,
+          "y": 661.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 704.203125,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 760.203125,
+          "y": 623.359375
+        }
+      ],
+      "media": {
+        "time": 12.388585,
+        "paused": false,
+        "ready": 4
+      },
+      "metrics": {
+        "TaskDuration": 3.759352,
+        "ScriptDuration": 2.195589,
+        "LayoutDuration": 0.009906000000000002,
+        "RecalcStyleDuration": 0.06512000000000001,
+        "LayoutCount": 21,
+        "RecalcStyleCount": 252
+      },
+      "counters": {
+        "queries": {
+          "button,[role=\"button\"],input[type=\"button\"],input[type=\"submit\"],input[type=\"reset\"],a[href],summary": 15
+        },
+        "rects": 674,
+        "styles": 5910,
+        "hits": 8349,
+        "clears": 399,
+        "clips": 11661,
+        "writes": {},
+        "removes": {},
+        "maskBuilds": 240,
+        "resize": [
+          4
+        ],
+        "raf": 1173,
+        "maxPending": 1,
+        "pending": 1,
+        "hidden": false
+      },
+      "trace": {
+        "PrePaint": {
+          "count": 9595,
+          "ms": 103.44599999999978,
+          "long": 0
+        },
+        "HitTest": {
+          "count": 8517,
+          "ms": 1616.6049999999934,
+          "long": 0
+        },
+        "Paint": {
+          "count": 91,
+          "ms": 17.247000000000003,
+          "long": 0
+        },
+        "Layerize": {
+          "count": 1166,
+          "ms": 70.46700000000013,
+          "long": 0
+        },
+        "FunctionCall": {
+          "count": 2851,
+          "ms": 2254.1010000000056,
+          "long": 15
+        },
+        "ThreadControllerImpl::RunTask": {
+          "count": 6324,
+          "ms": 3650.344000000021,
+          "long": 15
+        }
+      },
+      "protection": {
+        "pixels": 2799,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": true,
+          "videoProtection": false,
+          "fullscreenSnow": false
+        },
+        "canvases": 1,
+        "visibility": "visible"
+      }
+    },
+    "hover-cached-buttons": {
+      "durationMs": 8633.8402,
+      "targets": [
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "card": "YT-LOCKUP-VIEW-MODEL",
+          "x": 1004.0703125,
+          "y": 127.546875
+        },
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "card": "YT-LOCKUP-VIEW-MODEL",
+          "x": 1004.0703125,
+          "y": 254.640625
+        },
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "card": "YT-LOCKUP-VIEW-MODEL",
+          "x": 1004.0703125,
+          "y": 381.734375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 242.484375,
+          "y": 621.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 276.4296875,
+          "y": 661.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 704.203125,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 760.203125,
+          "y": 623.359375
+        }
+      ],
+      "media": {
+        "time": 11.254667,
+        "paused": false,
+        "ready": 4
+      },
+      "metrics": {
+        "TaskDuration": 2.529202,
+        "ScriptDuration": 0.7838259999999999,
+        "LayoutDuration": 0.013541000000000001,
+        "RecalcStyleDuration": 0.10424399999999999,
+        "LayoutCount": 29,
+        "RecalcStyleCount": 413
+      },
+      "counters": {
+        "queries": {
+          "button,[role=\"button\"],input[type=\"button\"],input[type=\"submit\"],input[type=\"reset\"],a[href],summary": 14
+        },
+        "rects": 639,
+        "styles": 4476,
+        "hits": 1254,
+        "clears": 406,
+        "clips": 6216,
+        "writes": {},
+        "removes": {},
+        "maskBuilds": 174,
+        "resize": [
+          6
+        ],
+        "raf": 1204,
+        "maxPending": 1,
+        "pending": 1,
+        "hidden": false
+      },
+      "trace": {
+        "PrePaint": {
+          "count": 2553,
+          "ms": 103.26200000000088,
+          "long": 0
+        },
+        "HitTest": {
+          "count": 1443,
+          "ms": 354.25099999999946,
+          "long": 0
+        },
+        "Paint": {
+          "count": 113,
+          "ms": 23.393000000000015,
+          "long": 0
+        },
+        "Layerize": {
+          "count": 1194,
+          "ms": 90.76600000000008,
+          "long": 0
+        },
+        "FunctionCall": {
+          "count": 2950,
+          "ms": 858.7580000000012,
+          "long": 2
+        },
+        "ThreadControllerImpl::RunTask": {
+          "count": 6322,
+          "ms": 2422.201000000005,
+          "long": 2
+        }
+      },
+      "protection": {
+        "pixels": 2829,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": true,
+          "videoProtection": false,
+          "fullscreenSnow": false
+        },
+        "canvases": 1,
+        "visibility": "visible"
+      }
+    },
+    "hover-final": {
+      "durationMs": 8714.089399999999,
+      "targets": [
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "card": "YT-LOCKUP-VIEW-MODEL",
+          "x": 1004.0703125,
+          "y": 387.9375
+        },
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "card": "YT-LOCKUP-VIEW-MODEL",
+          "x": 1004.0703125,
+          "y": 515.03125
+        },
+        {
+          "selector": "#secondary a#thumbnail,#secondary a.ytLockupViewModelContentImage",
+          "card": "YT-LOCKUP-VIEW-MODEL",
+          "x": 1004.0703125,
+          "y": 642.125
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 242.484375,
+          "y": 621.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 276.4296875,
+          "y": 661.359375
+        },
+        {
+          "selector": "ytd-watch-metadata button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 628.84375,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 704.203125,
+          "y": 623.359375
+        },
+        {
+          "selector": "ytd-menu-renderer button",
+          "x": 760.203125,
+          "y": 623.359375
+        }
+      ],
+      "media": {
+        "time": 11.470657,
+        "paused": false,
+        "ready": 4
+      },
+      "metrics": {
+        "TaskDuration": 2.529069,
+        "ScriptDuration": 0.8794519999999999,
+        "LayoutDuration": 0.015254000000000002,
+        "RecalcStyleDuration": 0.099948,
+        "LayoutCount": 28,
+        "RecalcStyleCount": 381
+      },
+      "counters": {
+        "queries": {
+          "button,[role=\"button\"],input[type=\"button\"],input[type=\"submit\"],input[type=\"reset\"],a[href],summary": 14
+        },
+        "rects": 723,
+        "styles": 5563,
+        "hits": 1518,
+        "clears": 400,
+        "clips": 9476,
+        "writes": {},
+        "removes": {},
+        "maskBuilds": 222,
+        "resize": [
+          6
+        ],
+        "raf": 1177,
+        "maxPending": 1,
+        "pending": 1,
+        "hidden": false
+      },
+      "trace": {
+        "PrePaint": {
+          "count": 2785,
+          "ms": 96.88600000000038,
+          "long": 0
+        },
+        "HitTest": {
+          "count": 1702,
+          "ms": 408.2590000000004,
+          "long": 0
+        },
+        "Paint": {
+          "count": 109,
+          "ms": 22.156999999999993,
+          "long": 0
+        },
+        "Layerize": {
+          "count": 1165,
+          "ms": 92.29900000000032,
+          "long": 0
+        },
+        "FunctionCall": {
+          "count": 3112,
+          "ms": 957.3009999999996,
+          "long": 3
+        },
+        "ThreadControllerImpl::RunTask": {
+          "count": 6167,
+          "ms": 2429.011000000003,
+          "long": 3
+        }
+      },
+      "protection": {
+        "pixels": 0,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": true,
+          "videoProtection": true,
+          "fullscreenSnow": false
+        },
+        "canvases": 1,
+        "visibility": "visible"
+      }
+    }
+  }
+}

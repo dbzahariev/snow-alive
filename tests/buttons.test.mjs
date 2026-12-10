@@ -204,7 +204,8 @@ test('player progress and time mutations do not rescan or hit-test button drifts
 
 test('player structural changes and page overlays still invalidate button exposure', () => {
   const { page, snow, ctx, buttons } = setup();
-  const player = { contains: element => buttons.includes(element) }; player.closest = () => player;
+  const player = { contains: element => buttons.includes(element) };
+  player.closest = selector => selector.includes('#movie_player') ? player : null;
   const added = button({ left: 400 }); added.nodeType = 1; buttons.push(added);
   page.mutate(player, [{ type: 'childList', target: player, addedNodes: [added], removedNodes: [] }]);
   page.flushLayout();
@@ -237,4 +238,93 @@ test('real layout shifts still move player button drifts when text or siblings c
   page.paths().at(-1).forEach(([x, y], i) => { assert.equal(x, original[i][0]); assert.ok(Math.abs(y - original[i][1] - 20) < 1e-8); });
   snow.stop(); page.shiftLayout();
   assert.equal(page.pendingLayout(), 0); assert.equal(page.listenerCount(), 0);
+});
+
+test('YouTube thumbnail image replacement and loads check cached controls without full scans', () => {
+  const { page, snow, ctx, buttons } = setup();
+  snow.land(0, 120, 180, 3); snow.draw(ctx, 0.1);
+  const drift = page.paths().at(-1), queries = page.domReads().queries;
+  const card = { contains: element => buttons.includes(element) };
+  const closest = selector => selector.includes('yt-lockup-view-model') ? card : null;
+  const thumbnail = { closest, contains: () => false };
+  const image = { closest, contains: () => false, tagName: 'IMG', nodeType: 1,
+    matches: () => false, querySelector: () => null };
+  for (let i = 0; i < 30; i++) {
+    page.mutate(thumbnail, [
+      { type: 'attributes', attributeName: 'style', target: image },
+      { type: 'attributes', attributeName: 'src', target: image },
+      { type: 'childList', target: thumbnail, addedNodes: [image], removedNodes: [image] },
+    ]);
+    page.emit('document:load', { target: image }); page.flushLayout();
+    ctx.clearRect(); snow.draw(ctx, 0);
+    assert.deepEqual(page.paths().at(-1), drift);
+  }
+  assert.equal(page.domReads().queries, queries);
+  buttons[0].rect.top += 20;
+  page.emit('document:load', { target: image }); page.flushLayout(); page.flushLayout();
+  assert.equal(page.domReads().queries, queries + 1, 'real thumbnail-induced geometry shifts must refresh');
+  const added = button({ left: 400 }); added.nodeType = 1;
+  added.matches = selector => selector.includes('button'); buttons.push(added);
+  page.mutate(thumbnail, [{ type: 'childList', target: thumbnail, addedNodes: [added], removedNodes: [] }]);
+  page.flushLayout();
+  assert.equal(snow.land(0, 120, 480, 3), true, 'new thumbnail controls must still be discovered');
+  snow.stop(); assert.equal(page.pendingLayout(), 0); assert.equal(page.listenerCount(), 0);
+});
+
+test('decorative bounds cache retains overlay occlusion and restores caps after hide or stacking changes', () => {
+  const { page, snow, ctx, buttons } = setup();
+  snow.land(0, 120, 180, 3); snow.draw(ctx, 0.1); const drift = page.paths().at(-1);
+  const hit = page.document.elementFromPoint;
+  const overlay = { nodeType: 1, visible: true, isConnected: true, closest: () => null, contains: () => false,
+    computed: { pointerEvents: 'auto', zIndex: '1' },
+    rect: { left: 100, right: 260, top: 100, bottom: 160 },
+    getBoundingClientRect() { return this.rect; }, checkVisibility() { return this.visible; } };
+  page.document.elementFromPoint = () => overlay;
+  const update = () => page.mutate(overlay, [{ type: 'attributes', attributeName: 'style', target: overlay }]);
+  update(); page.flushLayout(); ctx.clearRect(); snow.draw(ctx, 0);
+  assert.equal(page.paths().length, 0);
+  const queries = page.domReads().queries;
+  for (let i = 0; i < 20; i++) {
+    update();
+    page.mutate(overlay, [{ type: 'characterData', target: { nodeType: 3, parentElement: overlay } }]);
+    page.flushLayout();
+  }
+  assert.equal(page.domReads().queries, queries, 'unchanged tooltip graphics do not repeat hit testing');
+  page.document.elementFromPoint = hit; overlay.computed.pointerEvents = 'none';
+  update(); page.flushLayout(); ctx.clearRect(); snow.draw(ctx, 0);
+  assert.deepEqual(page.paths().at(-1), drift, 'stacking/hit-test style changes must restore exposure');
+  overlay.visible = false; update(); page.flushLayout();
+  assert.equal(page.domReads().queries, queries + 2);
+  snow.stop(); assert.equal(page.pendingLayout(), 0);
+});
+
+test('local exposure refresh resamples overlapping caps after a control hides and reuses distant caps', () => {
+  for (const throughAncestor of [false, true]) {
+    const first = button({ radius: '0px' });
+    const overlap = button({ left: 180, top: 110, width: 60, height: 30, radius: '0px' });
+    const distant = button({ left: 600, top: 300, radius: '0px' });
+    const { page, snow } = setup([first, overlap, distant]);
+    let hits = 0;
+    const hit = page.document.elementFromPoint;
+    page.document.elementFromPoint = (...args) => { hits++; return hit(...args); };
+    overlap.visible = false;
+    const target = throughAncestor ? { contains: element => element === overlap,
+      getBoundingClientRect: () => ({ left: 0, right: 0, top: 0, bottom: 0 }) } : overlap;
+    page.mutate(target, [{ type: 'attributes', attributeName: 'style', target }]);
+    page.flushLayout(); page.flushLayout();
+    assert.equal(hits, 33, 'refresh only the exposed overlapping cap, without lowering its sample count');
+    assert.equal(snow.land(0, 120, 220, 3), true, 'the formerly occluded cap becomes available');
+    snow.stop();
+  }
+});
+
+test('new role/type/href eligibility still discovers controls outside existing snow regions', () => {
+  for (const attributeName of ['role', 'type', 'href']) {
+    const buttons = [];
+    const { page, snow } = setup(buttons);
+    const control = button(); control.matches = selector => selector.includes('button'); buttons.push(control);
+    page.mutate(control, [{ type: 'attributes', attributeName, target: control }]); page.flushLayout();
+    assert.equal(snow.land(0, 120, 180, 3), true, attributeName);
+    snow.stop();
+  }
 });

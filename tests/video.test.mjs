@@ -10,13 +10,14 @@ function media({ tagName = 'VIDEO', src = '', top = 120, left = 100, width = 400
     get offsetWidth() { return this.rect.width; }, get offsetHeight() { return this.rect.height; },
     computed: { display: 'block', transform: 'none', backgroundColor: 'black', borderTopWidth: '0px', overflowX: 'visible', overflowY: 'visible',
       borderTopLeftRadius: '0px', borderTopRightRadius: '0px', borderBottomLeftRadius: '0px', borderBottomRightRadius: '0px' },
-    checkVisibility() { return this.visible; }, getBoundingClientRect() { return this.rect; },
+    checkVisibility() { return this.visible; }, getBoundingClientRect() { this.onRead?.(); return this.rect; },
     matches() { return false; }, contains(element) { return element === this; }, getAttribute() { return null; },
   };
 }
 
 function setup(videos = [media()]) {
   const page = tab({ videos });
+  for (const element of videos) element.onRead = () => page.recordRectRead();
   const snow = page.evaluate(`(() => { ${surfaceCode}; const canvas = document.createElement('canvas'); canvas.id='media-test';
     document.documentElement.append(canvas); return createButtonSnow(canvas, true); })()`);
   return { page, snow, ctx: page.drawingContext, videos };
@@ -177,4 +178,108 @@ test('fractional right-edge collision never reads past the final surface sample'
   const { snow } = setup([media({ left, width: right - left })]);
   assert.doesNotThrow(() => snow.land(0, 120, x, 3));
   snow.stop();
+});
+
+test('unrelated thumbnail hover and mutations do not read video geometry or rebuild masks', () => {
+  const { page, snow, ctx } = setup();
+  snow.protect(ctx); const mask = page.clips()[0].path;
+  const reads = page.domReads(), paths = page.pathCount();
+  const thumbnail = { contains: () => false, matches: () => false };
+  const text = { nodeType: 3 };
+  for (let i = 0; i < 60; i++) {
+    page.emit('document:pointerover', { target: thumbnail });
+    page.emit('document:pointerout', { target: thumbnail });
+    page.emit('document:focusin', { target: thumbnail });
+    page.mutate(thumbnail, [
+      { type: 'attributes', attributeName: 'class', target: thumbnail },
+      { type: 'attributes', attributeName: 'style', target: thumbnail },
+      { type: 'childList', target: thumbnail, addedNodes: [text], removedNodes: [text] },
+    ]);
+    page.flushLayout(); ctx.clearRect(); snow.protect(ctx);
+    assert.equal(page.clips()[0].path, mask);
+  }
+  assert.deepEqual(page.domReads(), reads);
+  assert.equal(page.pathCount(), paths); assert.equal(page.pendingLayout(), 0);
+  assert.equal(page.nodes.get('media-test').style.getPropertyValue('visibility'), '');
+  snow.stop();
+});
+
+test('thumbnail image loads and resize notifications retain a stationary video mask and visible Canvas', () => {
+  const { page, snow, ctx, videos } = setup();
+  for (let i = 0; i < 10; i++) { snow.land(0, 120, 300, 3); snow.draw(ctx, 0.1); }
+  const drift = page.paths().at(-1);
+  ctx.clearRect(); snow.protect(ctx); const mask = page.clips()[0].path;
+  const queries = page.domReads().queries;
+  for (let i = 0; i < 20; i++) {
+    page.emit('document:load', { target: { tagName: 'IMG' } });
+    page.observers().resizes[0].callback();
+    page.flushLayout(); ctx.clearRect(); snow.protect(ctx);
+    assert.equal(page.clips()[0].path, mask);
+    assert.equal(page.nodes.get('media-test').style.getPropertyValue('visibility'), '');
+  }
+  assert.equal(page.domReads().queries, queries); assert.equal(page.pendingLayout(), 0);
+  // An image load which actually shifts the player must still invalidate it.
+  videos[0].rect.top += 40;
+  page.emit('document:load', { target: { tagName: 'IMG' } });
+  assert.equal(page.nodes.get('media-test').style.getPropertyValue('visibility'), 'hidden');
+  page.flushLayout(); ctx.clearRect(); snow.protect(ctx); snow.draw(ctx, 0);
+  assert.notEqual(page.clips()[0].path, mask);
+  page.paths().at(-1).forEach(([x, y], i) => { assert.equal(x, drift[i][0]); assert.ok(Math.abs(y - drift[i][1] - 40) < 1e-8); });
+  snow.stop(); assert.equal(page.listenerCount(), 0);
+});
+
+test('offscreen and clipped videos cache their geometry without repeated absent-surface invalidation', () => {
+  const offscreen = media({ top: 1000 });
+  const clipped = media({ left: 600 });
+  clipped.parentElement = { computed: { overflowX: 'visible', overflowY: 'hidden' }, parentElement: null,
+    getBoundingClientRect: () => ({ top: 500, bottom: 800 }) };
+  const { page, snow, ctx } = setup([offscreen, clipped]);
+  const queries = page.domReads().queries;
+  for (let i = 0; i < 20; i++) {
+    page.emit('document:pointerover', { target: clipped });
+    page.emit('document:load', { target: { tagName: 'IMG' } });
+    page.flushLayout(); snow.protect(ctx);
+  }
+  assert.equal(page.domReads().queries, queries); assert.equal(page.pendingLayout(), 0);
+  assert.equal(page.nodes.get('media-test').style.getPropertyValue('visibility'), '');
+  clipped.rect.top = 520;
+  page.mutate(clipped, [{ type: 'attributes', attributeName: 'style', target: clipped }]);
+  page.flushLayout(); ctx.clearRect(); snow.protect(ctx);
+  assert.equal(page.clips().length, 1); assert.equal(page.clips()[0].path.rounded[1], 520);
+  snow.stop();
+});
+
+test('video colour, radius and opacity transitions retain the rectangular cached mask', () => {
+  const { page, snow, ctx, videos } = setup();
+  snow.protect(ctx); const mask = page.clips()[0].path;
+  const queries = page.domReads().queries;
+  videos[0].computed.borderTopLeftRadius = '30px';
+  page.mutate(videos[0], [{ type: 'attributes', attributeName: 'style', target: videos[0] }]);
+  for (const propertyName of ['opacity', 'color', 'border-top-left-radius']) {
+    page.emit('document:transitionrun', { target: videos[0], propertyName });
+    page.emit('document:transitionend', { target: videos[0], propertyName });
+    page.flushLayout(); ctx.clearRect(); snow.protect(ctx);
+    assert.equal(page.clips()[0].path, mask);
+    assert.equal(page.nodes.get('media-test').style.getPropertyValue('visibility'), '');
+  }
+  assert.equal(page.domReads().queries, queries); snow.stop();
+});
+
+test('video discovery, removal and iframe reload retain unchanged masks and protect new media', () => {
+  const videos = [media()];
+  const { page, snow, ctx } = setup(videos);
+  snow.protect(ctx); const original = page.clips()[0].path;
+  const added = media({ left: 600 }); added.matches = selector => selector.includes('video'); videos.push(added);
+  page.mutate(page.document.documentElement, [{ type: 'childList', target: page.document.documentElement, addedNodes: [added], removedNodes: [] }]);
+  page.flushLayout(); ctx.clearRect(); snow.protect(ctx);
+  assert.equal(page.clips().length, 2); assert.equal(page.clips()[0].path, original);
+  added.isConnected = false;
+  page.mutate(page.document.documentElement, [{ type: 'childList', target: page.document.documentElement, addedNodes: [], removedNodes: [added] }]);
+  page.flushLayout(); ctx.clearRect(); snow.protect(ctx);
+  assert.equal(page.clips().length, 1); assert.equal(page.clips()[0].path, original);
+  const frame = media({ tagName: 'IFRAME', left: 600, src: 'https://www.youtube.com/embed/example' });
+  videos.push(frame); page.emit('document:load', { target: frame });
+  page.flushLayout(); ctx.clearRect(); snow.protect(ctx);
+  assert.equal(page.clips().length, 2); assert.equal(page.clips()[0].path, original);
+  snow.stop(); assert.equal(page.listenerCount(), 0); assert.equal(page.pendingLayout(), 0);
 });

@@ -22,11 +22,15 @@ interface Surface {
   bounds: Path2D;
   masks: Path2D[];
   corners: string;
+  viewportWidth: number;
+  viewportHeight: number;
+  clip: string;
   settled?: Path2D;
 }
 
 const selector = 'button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],a[href],summary';
 const playerSelector = '#movie_player,.html5-video-player,.video-js,.plyr,.jwplayer,[data-player]';
+const thumbnailSelector = 'yt-lockup-view-model,ytd-compact-video-renderer';
 const sampleCount = 33;
 const maxSurfaces = 200;
 
@@ -70,6 +74,12 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
   const observed = new Set<Element>();
   const checks = new Set<HTMLElement>();
   let candidates: HTMLElement[] = [];
+  const videoGeometry = new Map<HTMLElement, { left: number; right: number; top: number; bottom: number } | null>();
+  type Box = { left: number; right: number; top: number; bottom: number };
+  let buttonRegions: Box[] = [];
+  let exposureAreas: Box[] = [];
+  let allExposure = true;
+  let decorations = new WeakMap<Element, (Box & { pointerEvents: string; zIndex: string }) | null>();
   const sourceSelector = video ? 'video,iframe,#movie_player,.html5-video-player' : selector;
   const empty = new Path2D();
   const hide = () => {
@@ -81,12 +91,13 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     if (video) {
       const discovery = relevant.some(record =>
         (record.attributeName === 'src' && (record.target as Element).matches?.(sourceSelector)) ||
-        Array.from(record.addedNodes ?? []).some(node => (node as Element).matches?.(sourceSelector) ||
+        [...Array.from(record.addedNodes ?? []), ...Array.from(record.removedNodes ?? [])].some(node => (node as Element).matches?.(sourceSelector) ||
           (node as Element).querySelector?.(sourceSelector)));
       if (discovery) { dirty = true; hide(); invalidate(false); return; }
-      // Hover colour/class changes do not invalidate masks or scan the DOM.
-      for (const element of candidates) checks.add(element);
-      checkGeometry();
+      // Only a video's own box or an ancestor can directly change its geometry.
+      // Thumbnail graphics, tooltips and controls elsewhere are not dependencies.
+      for (const record of relevant) addVideoChecks(record.target);
+      if (checks.size) checkGeometry();
     } else if (!video && relevant.every(record => record.type === 'attributes' &&
         ['class', 'style'].includes(record.attributeName ?? '') && history.has(record.target as HTMLElement))) {
       for (const record of relevant) checks.add(record.target as HTMLElement);
@@ -97,11 +108,40 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
         // Player progress, time and hover graphics change during playback. They
         // do not change button outlines. Keep generic page/overlay invalidation
         // outside players, and structural/visibility changes inside them.
-        const paintOnly = target.closest?.(playerSelector) &&
+        const paintOnly = (target.closest?.(playerSelector) &&
           ((record.type === 'attributes' && ['class', 'style'].includes(record.attributeName ?? '')) ||
            (record.type === 'childList' && [...record.addedNodes, ...record.removedNodes]
-             .every(node => node.nodeType === Node.TEXT_NODE)));
-        if (!paintOnly) { invalidate(false); return; }
+             .every(node => node.nodeType === Node.TEXT_NODE)))) ||
+          (target.closest?.(thumbnailSelector) &&
+           ((record.type === 'attributes' && (['class', 'style'].includes(record.attributeName ?? '') ||
+              (target.tagName === 'IMG' && record.attributeName === 'src'))) ||
+            (record.type === 'childList' && [...record.addedNodes, ...record.removedNodes].every(node =>
+              !(node as Element).matches?.(selector) && !(node as Element).querySelector?.(selector)))));
+        if (!paintOnly) {
+          const nodes = [...Array.from(record.addedNodes ?? []), ...Array.from(record.removedNodes ?? [])];
+          const structural = nodes.some(node => (node as Element).matches?.(selector) ||
+            (node as Element).querySelector?.(selector) || (record.removedNodes &&
+              Array.from(record.removedNodes).includes(node) && node.nodeType !== Node.TEXT_NODE));
+          const dependency = candidates.some(element => element === target || target.contains?.(element));
+          const eligibility = record.type === 'attributes' && ['role', 'type', 'href'].includes(record.attributeName ?? '') &&
+            target.matches?.(selector);
+          // A decorative overlay outside the controls only needs hit testing
+          // when its visible bounds change and overlap a possible snow cap.
+          if (eligibility || structural || dependency || decorationAffectsButtons(target) ||
+              Array.from(record.addedNodes ?? []).some(node => node.nodeType !== Node.TEXT_NODE &&
+                decorationAffectsButtons(node as Element))) {
+            for (const change of relevant) {
+              markExposure(change.target);
+              for (const node of change.addedNodes ?? []) if (node.nodeType !== Node.TEXT_NODE) markExposure(node);
+              for (const node of change.removedNodes ?? []) if (node.nodeType !== Node.TEXT_NODE) {
+                const card = (change.target as Element).closest?.(thumbnailSelector);
+                markExposure(card ?? node);
+              }
+            }
+            invalidate(false, true); return;
+          }
+          continue;
+        }
         for (const element of candidates) {
           if (element === target || target.contains(element)) checks.add(element);
         }
@@ -110,7 +150,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     }
   });
   const sizes = new ResizeObserver(() => {
-    if (video) invalidate(true);
+    if (video) { for (const element of candidates) checks.add(element); checkGeometry(); }
     else { for (const surface of surfaces) checks.add(surface.element); scheduleCheck(); }
   });
 
@@ -119,6 +159,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     checkTimer = false;
     if (stopped || document.hidden) return;
     const next: Surface[] = [];
+    if (!video) buttonRegions = [];
     for (const target of moving.keys()) if ((target as Node).isConnected === false) moving.delete(target);
     const viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
     const allCandidates = Array.from(document.querySelectorAll<HTMLElement>(sourceSelector));
@@ -126,6 +167,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     // and SPA navigation while the same player and controls remain visible.
     candidates = video ? [...new Set(allCandidates.filter(isVideoSurface).map(element =>
       (element.closest?.(playerSelector) as HTMLElement | null) ?? element))] : allCandidates;
+    if (video) videoGeometry.clear();
     if (video) {
       const live = new Set<Document>();
       for (const element of allCandidates) {
@@ -150,7 +192,10 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     for (const element of candidates) {
       if (!video && next.length >= maxSurfaces) break;
       if (!element.isConnected || element === canvas ||
-          !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+          !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
+        if (video) videoGeometry.set(element, null);
+        continue;
+      }
       const style = getComputedStyle(element);
       if (element.matches('a[href]') && element.getAttribute('role') !== 'button' &&
           (style.display === 'inline' ||
@@ -163,6 +208,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
       }
       const boxElement = video ? (element.closest?.(playerSelector) as HTMLElement | null) ?? element : element;
       const rect = boxElement.getBoundingClientRect();
+      if (video) videoGeometry.set(element, { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
       if (rect.width < 8 || rect.height < 8 || (!video && rect.height > 200) || rect.top >= viewportHeight ||
           rect.bottom <= 0 || rect.right <= 0 || rect.left >= viewportWidth) continue;
       let clipLeft = 0, clipRight = viewportWidth, clipTop = 0, clipBottom = viewportHeight;
@@ -184,6 +230,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
         }
       }
       if ((!video && rect.top < clipTop) || rect.bottom <= clipTop || rect.top >= clipBottom || rect.right <= clipLeft || rect.left >= clipRight) continue;
+      if (!video) buttonRegions.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
       const scaleX = rect.width / (element.offsetWidth || rect.width);
       const scaleY = rect.height / (element.offsetHeight || rect.height);
       const cornerValues = [style.borderTopLeftRadius, style.borderTopRightRadius,
@@ -196,6 +243,12 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
         rect.height / ((tl.y + bl.y) || 1), rect.height / ((tr.y + br.y) || 1));
       for (const radius of radii) { radius.x *= factor; radius.y *= factor; }
       const previous = history.get(element);
+      const previousSurface = surfaces.find(surface => surface.element === element);
+      const clip = [clipLeft, clipRight, clipTop, clipBottom].join('|');
+      const resample = video || allExposure || !previousSurface || previousSurface.left !== rect.left ||
+        previousSurface.right !== rect.right || previousSurface.top !== rect.top || previousSurface.bottom !== rect.bottom ||
+        previousSurface.corners !== cornerValues.join('|') || previousSurface.clip !== clip ||
+        exposureAreas.some(box => box.right > rect.left && box.left < rect.right && box.bottom > rect.top - 6 && box.top < rect.bottom);
       const profile = previous?.profile ?? createProfile();
       const samples = previous?.samples ?? Array.from({ length: sampleCount }, () =>
         ({ x: 0, base: 0, ceiling: 0, target: 0, depth: 0, exposed: false }));
@@ -211,9 +264,9 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
         const sample = samples[i];
         sample.x = rect.left + localX;
         sample.base = rect.top + curve - 0.5;
-        const hit = document.elementFromPoint(sample.x, sample.base + 1);
-        const exposed = sample.x >= clipLeft && sample.x <= clipRight && sample.base >= clipTop &&
-          sample.base < clipBottom && !!hit && (hit === boxElement || boxElement.contains(hit));
+        const hit = resample ? document.elementFromPoint(sample.x, sample.base + 1) : null;
+        const exposed = resample ? sample.x >= clipLeft && sample.x <= clipRight && sample.base >= clipTop &&
+          sample.base < clipBottom && !!hit && (hit === boxElement || boxElement.contains(hit)) : sample.exposed;
         // Occlusion and transient styles must never erase the accumulated history.
         sample.ceiling = Math.min(6, rect.height * 0.18) * profile[i];
         sample.exposed = exposed;
@@ -221,13 +274,19 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
       }
       if (!visible && !video) continue;
       history.set(element, { samples, profile });
-      const outside = new Path2D();
-      outside.rect(0, 0, viewportWidth, viewportHeight);
-      outside.roundRect(rect.left, rect.top, rect.width, rect.height, radii);
+      let outside = video && previousSurface && previousSurface.left === rect.left && previousSurface.right === rect.right &&
+        previousSurface.top === rect.top && previousSurface.bottom === rect.bottom &&
+        previousSurface.viewportWidth === viewportWidth && previousSurface.viewportHeight === viewportHeight
+        ? previousSurface.outside : undefined;
+      if (!outside) {
+        outside = new Path2D();
+        outside.rect(0, 0, viewportWidth, viewportHeight);
+        outside.roundRect(rect.left, rect.top, rect.width, rect.height, radii);
+      }
       const bounds = new Path2D();
       bounds.rect(clipLeft, clipTop, Math.max(0, clipRight - clipLeft), Math.max(0, clipBottom - clipTop));
       next.push({ element, boxElement, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
-        samples, profile, outside, bounds, masks: [], corners: cornerValues.join('|') });
+        samples, profile, outside, bounds, masks: [], corners: cornerValues.join('|'), viewportWidth, viewportHeight, clip });
     }
     const nextObserved = new Set<Element>([document.documentElement, ...next.flatMap(surface => [surface.element, surface.boxElement])]);
     for (const element of observed) if (!nextObserved.has(element)) { sizes.unobserve(element); observed.delete(element); }
@@ -238,13 +297,15 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
         other.bottom >= surface.top - 6 && other.top <= surface.bottom).map(other => other.outside);
     }
     surfaces = next.sort((a, b) => a.top - b.top);
+    exposureAreas = []; allExposure = false;
     dirty = false;
   }
 
-  function invalidate(spatial = true): void {
+  function invalidate(spatial = true, localExposure = false): void {
     if (stopped) return;
     if (video && !candidates.length && !surfaces.length) spatial = false;
     dirty ||= spatial;
+    if (!video && !localExposure) allExposure = true;
     if (spatial) hide();
     if (timer !== undefined && checkTimer) { clearTimeout(timer); timer = undefined; checkTimer = false; }
     if (timer === undefined && !document.hidden) timer = setTimeout(refresh, 80);
@@ -255,10 +316,19 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     for (const element of checks) {
       const surface = surfaces.find(item => item.element === element);
       if (!element.isConnected || !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
-        changed ||= !!surface;
+        if (!video && surface) exposureAreas.push(surface);
+        changed ||= video ? !!videoGeometry.get(element) : !!surface;
         continue;
       }
       const rect = (surface?.boxElement ?? element).getBoundingClientRect();
+      if (video) {
+        // Cache even invisible/offscreen/clipped candidates: absence of a drawn
+        // surface does not mean that unchanged geometry needs a new mask.
+        const previous = videoGeometry.get(element);
+        changed ||= !previous || Math.abs(rect.left - previous.left) > 0.5 || Math.abs(rect.right - previous.right) > 0.5 ||
+          Math.abs(rect.top - previous.top) > 0.5 || Math.abs(rect.bottom - previous.bottom) > 0.5;
+        continue; // Video masks are rectangular; hover radius/colour is irrelevant.
+      }
       const style = getComputedStyle(element);
       if (!video && !surface) {
         // Missing surfaces can be hidden/offscreen or plain inline links. They
@@ -271,17 +341,57 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
       }
       const corners = [style.borderTopLeftRadius, style.borderTopRightRadius,
         style.borderBottomRightRadius, style.borderBottomLeftRadius].join('|');
-      changed ||= !surface || Math.abs(rect.left - surface.left) > 0.5 || Math.abs(rect.right - surface.right) > 0.5 ||
+      const moved = !surface || Math.abs(rect.left - surface.left) > 0.5 || Math.abs(rect.right - surface.right) > 0.5 ||
         Math.abs(rect.top - surface.top) > 0.5 || Math.abs(rect.bottom - surface.bottom) > 0.5 || corners !== surface.corners;
+      if (moved) { if (surface) exposureAreas.push(surface); exposureAreas.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }); }
+      changed ||= moved;
     }
     checks.clear();
-    if (changed) invalidate(video);
+    if (changed) invalidate(video, !video);
   }
 
   function scheduleCheck(): void {
     if (timer !== undefined || document.hidden || stopped) return;
     checkTimer = true;
     timer = setTimeout(() => { timer = undefined; checkTimer = false; checkGeometry(); }, 80);
+  }
+
+  function addVideoChecks(target: EventTarget | null, includeChildren = false): void {
+    const node = target as Node | null;
+    if (!node) return;
+    for (const element of candidates) {
+      if (element === node || node.contains?.(element) || (includeChildren && element.contains(node))) checks.add(element);
+    }
+  }
+
+  function decorationAffectsButtons(element: Element): boolean {
+    if (element.nodeType === Node.TEXT_NODE && element.parentElement) element = element.parentElement;
+    if (!element.getBoundingClientRect) return true;
+    const previous = decorations.get(element);
+    const visible = element.isConnected !== false && element.checkVisibility({ checkVisibilityCSS: true });
+    const rect = visible ? element.getBoundingClientRect() : null;
+    const style = rect ? getComputedStyle(element) : null;
+    const next = rect && style ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+      pointerEvents: style.pointerEvents, zIndex: style.zIndex } : null;
+    decorations.set(element, next);
+    if ((!previous && !next) || (previous && next && previous.left === next.left && previous.right === next.right &&
+        previous.top === next.top && previous.bottom === next.bottom && previous.pointerEvents === next.pointerEvents &&
+        previous.zIndex === next.zIndex)) return false;
+    const overlaps = (box: Box | null | undefined) => box && buttonRegions.some(region =>
+      box.right > region.left && box.left < region.right && box.bottom > region.top - 6 && box.top < region.bottom);
+    return !!(overlaps(previous) || overlaps(next));
+  }
+
+  function markExposure(node: Node): void {
+    if (node.nodeType === Node.TEXT_NODE) { if (node.parentElement) markExposure(node.parentElement); return; }
+    const element = node as Element;
+    for (const surface of surfaces) {
+      if (surface.element === element || element.contains?.(surface.element)) exposureAreas.push(surface);
+    }
+    if (element.getBoundingClientRect && element.isConnected !== false) {
+      const rect = element.getBoundingClientRect();
+      exposureAreas.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
+    } else allExposure = true;
   }
 
   function visual(event: Event): void {
@@ -291,7 +401,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
       if (active && !active.size) moving.delete(event.target);
       if (active) invalidate(true);
     }
-    if (video) { for (const element of candidates) checks.add(element); }
+    if (video) addVideoChecks(event?.target ?? null, true);
     else {
       const element = (event?.target as Element | undefined)?.closest?.(selector) as HTMLElement | null;
       if (element && history.has(element)) checks.add(element);
@@ -306,6 +416,9 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
 
   function motion(event: Event): void {
     const target = event.target as Element | null;
+    if (event.type === 'transitionrun' &&
+        !/^(transform|translate|scale|rotate|left|right|top|bottom|width|height|min-|max-|inset|margin|padding|border.*width|flex|grid|gap|font|line-height)/
+          .test((event as TransitionEvent).propertyName)) return;
     if (video && target && candidates.some(element => element === target || target.contains?.(element))) {
       if (!moving.has(target)) moving.set(target, new Set());
       moving.get(target)!.add(motionKey(event)); invalidate(true);
@@ -313,7 +426,21 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
   }
 
   const spatial = () => invalidate(true);
-  const layout = () => invalidate(video);
+  const layout = (event: Event) => {
+    if (!video) {
+      const card = (event.target as Element | null)?.closest?.(thumbnailSelector);
+      if (!card) { invalidate(false); return; }
+      for (const element of candidates) if (card.contains(element)) checks.add(element);
+      if (checks.size) scheduleCheck();
+      return;
+    }
+    // Image loads during thumbnail hover can leave the player completely still.
+    // Compare cached boxes instead of hiding the entire snow layer for 80 ms.
+    // A reloaded iframe needs rediscovery (its inner document may have changed).
+    if ((event.target as Element | null)?.tagName === 'IFRAME') { dirty = true; hide(); invalidate(false); return; }
+    for (const element of candidates) checks.add(element);
+    checkGeometry();
+  };
   let shifts: PerformanceObserver | undefined;
   if (typeof PerformanceObserver !== 'undefined') {
     try {
@@ -429,6 +556,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
       observed.clear();
       history = new WeakMap();
       checks.clear(); candidates = [];
+      videoGeometry.clear();
+      buttonRegions = []; exposureAreas = []; decorations = new WeakMap();
       moving.clear();
       if (concealed) canvas.style.removeProperty('visibility');
       for (const event of events) document.removeEventListener(event, visual, true);
