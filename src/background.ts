@@ -12,10 +12,11 @@ function validCount(value: unknown): value is number {
 
 async function handle(request: SnowRequest): Promise<SnowResponse> {
   try {
-    const saved = await chrome.storage.local.get({ particleCount: 20, buttonSnow: true, videoProtection: true });
+    const saved = await chrome.storage.local.get({ particleCount: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false });
     const preferred = validCount(saved.particleCount) ? saved.particleCount : 20;
     const options = { buttonSnow: typeof saved.buttonSnow === 'boolean' ? saved.buttonSnow : true,
-      videoProtection: typeof saved.videoProtection === 'boolean' ? saved.videoProtection : true };
+      videoProtection: typeof saved.videoProtection === 'boolean' ? saved.videoProtection : true,
+      fullscreenSnow: typeof saved.fullscreenSnow === 'boolean' ? saved.fullscreenSnow : false };
     const target = { tabId: request.tabId };
     let [result] = await chrome.scripting.executeScript({ target, func: controlPage });
     if (!result?.result) {
@@ -24,6 +25,7 @@ async function handle(request: SnowRequest): Promise<SnowResponse> {
     if (request.type === 'snowtab:update') {
       if (request.buttonSnow !== undefined) options.buttonSnow = request.buttonSnow;
       if (request.videoProtection !== undefined) options.videoProtection = request.videoProtection;
+      if (request.fullscreenSnow !== undefined) options.fullscreenSnow = request.fullscreenSnow;
       await chrome.storage.local.set(options);
       if (request.count !== undefined) {
         await chrome.storage.local.set({ particleCount: request.count });
@@ -52,6 +54,7 @@ chrome.runtime.onMessage.addListener((request: SnowRequest, sender, sendResponse
       (request.count !== undefined && !validCount(request.count)) ||
       (request.buttonSnow !== undefined && typeof request.buttonSnow !== 'boolean') ||
       (request.videoProtection !== undefined && typeof request.videoProtection !== 'boolean') ||
+      (request.fullscreenSnow !== undefined && typeof request.fullscreenSnow !== 'boolean') ||
       (request.enabled !== undefined && typeof request.enabled !== 'boolean')) return false;
 
   const previous = pending.get(request.tabId) ?? Promise.resolve();

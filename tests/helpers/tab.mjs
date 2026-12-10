@@ -73,7 +73,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     ...target('document'), hidden,
     getElementById: id => nodes.get(id),
     baseURI: 'https://example.com/',
-    querySelectorAll(selector) { queries++; return (selector === 'video,iframe' ? videos : buttons).filter(button => button.isConnected); },
+    querySelectorAll(selector) { queries++; return (selector.startsWith('video,iframe') ? videos : buttons).filter(button => button.isConnected); },
     elementFromPoint(x, y) {
       return [...buttons, ...videos].reverse().find(button => {
         const r = button.rect;
@@ -84,13 +84,14 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
       return {
         style: { values: new Map(), setProperty(key, value) { this.values.set(key, value); },
           removeProperty(key) { this.values.delete(key); }, getPropertyValue(key) { return this.values.get(key) ?? ''; } }, setAttribute() {},
+        removeAttribute() {}, showPopover() { this.popoverOpen = true; }, hidePopover() { this.popoverOpen = false; },
         getContext: () => contextAvailable ? context : null,
         isConnected: false,
         contains() { return false; },
         remove() { nodes.delete(this.id); this.isConnected = false; },
       };
     },
-    documentElement: { append(node) { nodes.set(node.id, node); node.isConnected = true; } },
+    documentElement: { append(node) { nodes.set(node.id, node); node.isConnected = true; node.parentElement = this; } },
   };
   const window = { ...target('window'), innerWidth: 1000, innerHeight: 800, devicePixelRatio: 2 };
   const world = createContext({

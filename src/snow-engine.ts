@@ -21,13 +21,16 @@ export interface SnowEngine {
 }
 
 export function startSnow(canvas: HTMLCanvasElement, count = 20,
-  options: SnowOptions = { buttonSnow: true, videoProtection: true }): SnowEngine | undefined {
+  options: SnowOptions = { buttonSnow: true, videoProtection: true, fullscreenSnow: false }): SnowEngine | undefined {
   const context = canvas.getContext('2d');
   if (!context) {
     canvas.remove();
     return;
   }
   const ctx = context;
+  let fullscreenSnow = options.fullscreenSnow;
+  let fullscreenPaused = false;
+  let popover = false;
   let buttons = options.buttonSnow ? createButtonSnow(canvas) : undefined;
   let video = options.videoProtection ? createButtonSnow(canvas, true) : undefined;
   let width = window.innerWidth;
@@ -257,17 +260,39 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
     if (frameId !== undefined) cancelAnimationFrame(frameId);
     frameId = undefined;
     previousTime = undefined;
-    if (!document.hidden) frameId = requestAnimationFrame(animate);
+    if (!document.hidden && !fullscreenPaused) frameId = requestAnimationFrame(animate);
+  }
+
+  function placeCanvas(): void {
+    const fullscreen = document.fullscreenElement;
+    fullscreenPaused = !!fullscreen && !fullscreenSnow;
+    canvas.style.setProperty('display', fullscreenPaused ? 'none' : 'block', 'important');
+    if (popover) { canvas.hidePopover(); canvas.removeAttribute('popover'); popover = false; }
+    // Container fullscreen paints children in its top layer; reuse this Canvas.
+    const container = fullscreen && fullscreenSnow && !['VIDEO', 'IFRAME'].includes(fullscreen.tagName)
+      ? fullscreen : document.documentElement;
+    if (canvas.parentElement !== container) container.append(canvas);
+    // Replaced native VIDEO/IFRAME elements cannot paint children. A manual,
+    // non-modal popover puts this same pointer-transparent Canvas above them.
+    if (fullscreen && fullscreenSnow && ['VIDEO', 'IFRAME'].includes(fullscreen.tagName)) {
+      canvas.setAttribute('popover', 'manual');
+      canvas.showPopover();
+      popover = true;
+    }
+    resize();
+    updateVisibility();
   }
 
   resize();
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', updateVisibility);
-  updateVisibility();
+  document.addEventListener('fullscreenchange', placeCanvas);
+  placeCanvas();
 
   return {
     setParticleCount,
     setOptions(next) {
+      if (fullscreenSnow !== next.fullscreenSnow) { fullscreenSnow = next.fullscreenSnow; placeCanvas(); }
       if (!next.buttonSnow && buttons) { buttons.stop(); buttons = undefined; }
       else if (next.buttonSnow && !buttons) buttons = createButtonSnow(canvas);
       if (!next.videoProtection && video) { video.stop(); video = undefined; }
@@ -282,6 +307,8 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
       buttons?.stop(); video?.stop();
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', updateVisibility);
+      document.removeEventListener('fullscreenchange', placeCanvas);
+      if (popover) canvas.hidePopover();
       flakes.length = 0;
       snow.length = 0;
       settledCover = undefined;

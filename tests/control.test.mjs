@@ -92,7 +92,7 @@ test('ordered rapid updates, re-injection, missing Canvas, validation and protec
 
 test('popup displays actual state, updates on input, and keeps latest response', async () => {
   const handlers = {};
-  const elements = Object.fromEntries(['enabled', 'count', 'count-value', 'status', 'button-snow', 'video-protection'].map(id => [id, {
+  const elements = Object.fromEntries(['enabled', 'count', 'count-value', 'status', 'button-snow', 'video-protection', 'fullscreen-snow'].map(id => [id, {
     disabled: true, checked: false, value: '20', textContent: '',
     get valueAsNumber() { return Number(this.value); },
     addEventListener(event, fn) { handlers[`${id}:${event}`] = fn; },
@@ -103,8 +103,8 @@ test('popup displays actual state, updates on input, and keeps latest response',
     tabs: { async query() { return [{ id: 1 }]; } },
     runtime: { async sendMessage(message) {
       messages.push(message);
-      if (message.type === 'snowtab:get') return { ok: true, state: { enabled: true, count: 60, buttonSnow: true, videoProtection: true } };
-      return new Promise(resolve => responses.push(response => resolve(response.ok ? { ...response, state: { buttonSnow: true, videoProtection: true, ...response.state } } : response)));
+      if (message.type === 'snowtab:get') return { ok: true, state: { enabled: true, count: 60, buttonSnow: true, videoProtection: true, fullscreenSnow: false } };
+      return new Promise(resolve => responses.push(response => resolve(response.ok ? { ...response, state: { buttonSnow: true, videoProtection: true, fullscreenSnow: false, ...response.state } } : response)));
     } },
   };
   const document = {
@@ -135,13 +135,20 @@ test('popup displays actual state, updates on input, and keeps latest response',
   elements['button-snow'].checked = false; handlers['button-snow:change']();
   assert.equal(messages.at(-1).buttonSnow, false);
   assert.equal(messages.at(-1).videoProtection, true);
-  responses[4]({ ok: true, state: { enabled: false, count: 150, buttonSnow: false, videoProtection: true } }); await flush();
+  responses[4]({ ok: true, state: { enabled: false, count: 150, buttonSnow: false, videoProtection: true, fullscreenSnow: false } }); await flush();
   elements['video-protection'].checked = false; handlers['video-protection:change']();
   assert.equal(messages.at(-1).buttonSnow, false);
   assert.equal(messages.at(-1).videoProtection, false);
   responses[5]({ ok: true, state: { enabled: false, count: 150, buttonSnow: false, videoProtection: false } }); await flush();
   assert.equal(elements['button-snow'].checked, false);
   assert.equal(elements['video-protection'].checked, false);
+  assert.equal(elements['fullscreen-snow'].checked, false);
+  assert.equal(elements['fullscreen-snow'].disabled, false);
+  elements['fullscreen-snow'].checked = true; handlers['fullscreen-snow:change']();
+  assert.equal(messages.at(-1).fullscreenSnow, true);
+  assert.equal(messages.at(-1).videoProtection, false);
+  responses[6]({ ok: true, state: { enabled: false, count: 150, buttonSnow: false, videoProtection: false, fullscreenSnow: true } }); await flush();
+  assert.equal(elements['fullscreen-snow'].checked, true);
 });
 
 test('manifest and popup declare only requested permissions and accessible slider bounds', () => {
@@ -158,6 +165,7 @@ test('independent default-on preferences persist, apply globally to running tabs
   const app = extension();
   let state = (await app.send({ type: 'snowtab:get', tabId: 1 })).state;
   assert.equal(state.buttonSnow, true); assert.equal(state.videoProtection, true);
+  assert.equal(state.fullscreenSnow, false);
   await app.send({ type: 'snowtab:update', tabId: 1, enabled: true });
   await app.send({ type: 'snowtab:update', tabId: 2, enabled: true });
   await app.send({ type: 'snowtab:update', tabId: 1, buttonSnow: false });
@@ -165,9 +173,14 @@ test('independent default-on preferences persist, apply globally to running tabs
   assert.equal(app.tabs.get(2).state().buttonSnow, false);
   await app.send({ type: 'snowtab:update', tabId: 1, videoProtection: false });
   assert.equal(app.tabs.get(2).state().videoProtection, false);
+  await app.send({ type: 'snowtab:update', tabId: 1, fullscreenSnow: true });
+  assert.equal(app.storage.fullscreenSnow, true);
+  assert.equal(app.tabs.get(2).state().fullscreenSnow, true);
   const reopened = extension({ ...app.storage });
   state = (await reopened.send({ type: 'snowtab:get', tabId: 1 })).state;
   assert.equal(state.buttonSnow, false); assert.equal(state.videoProtection, false);
   assert.equal(state.enabled, false);
+  assert.equal(state.fullscreenSnow, true);
+  assert.equal(await app.send({ type: 'snowtab:update', tabId: 1, fullscreenSnow: 'yes' }), undefined);
   assert.equal(await app.send({ type: 'snowtab:update', tabId: 1, videoProtection: 'yes' }), undefined);
 });

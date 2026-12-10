@@ -65,12 +65,11 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
   let checkTimer = false;
   let concealed = false;
   const moving = new Map<EventTarget, Set<string>>();
-  let fullscreen = !!document.fullscreenElement;
   const frames = new Map<Document, MutationObserver>();
   const observed = new Set<Element>();
   const checks = new Set<HTMLElement>();
   let candidates: HTMLElement[] = [];
-  const sourceSelector = video ? 'video,iframe' : selector;
+  const sourceSelector = video ? 'video,iframe,#movie_player,.html5-video-player' : selector;
   const empty = new Path2D();
   const hide = () => {
     if (video && !concealed) { canvas.style.setProperty('visibility', 'hidden', 'important'); concealed = true; }
@@ -80,9 +79,9 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     if (!relevant.length) return;
     if (video) {
       const discovery = relevant.some(record =>
-        (record.attributeName === 'src' && (record.target as Element).matches?.('video,iframe')) ||
-        Array.from(record.addedNodes ?? []).some(node => (node as Element).matches?.('video,iframe') ||
-          (node as Element).querySelector?.('video,iframe')));
+        (record.attributeName === 'src' && (record.target as Element).matches?.(sourceSelector)) ||
+        Array.from(record.addedNodes ?? []).some(node => (node as Element).matches?.(sourceSelector) ||
+          (node as Element).querySelector?.(sourceSelector)));
       if (discovery) { dirty = true; hide(); invalidate(false); return; }
       // Hover colour/class changes do not invalidate masks or scan the DOM.
       for (const element of candidates) checks.add(element);
@@ -103,11 +102,13 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     checkTimer = false;
     if (stopped || document.hidden) return;
     const next: Surface[] = [];
-    fullscreen = !!document.fullscreenElement;
     for (const target of moving.keys()) if ((target as Node).isConnected === false) moving.delete(target);
     const viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
     const allCandidates = Array.from(document.querySelectorAll<HTMLElement>(sourceSelector));
-    candidates = video ? allCandidates.filter(isVideoSurface) : allCandidates;
+    // Use the player as identity: YouTube can hide/replace its VIDEO during ads
+    // and SPA navigation while the same player and controls remain visible.
+    candidates = video ? [...new Set(allCandidates.filter(isVideoSurface).map(element =>
+      (element.closest?.('#movie_player,.html5-video-player,.video-js,.plyr,.jwplayer,[data-player]') as HTMLElement | null) ?? element))] : allCandidates;
     if (video) {
       const live = new Set<Document>();
       for (const element of allCandidates) {
@@ -131,7 +132,6 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     }
     for (const element of candidates) {
       if (!video && next.length >= maxSurfaces) break;
-      if (video && !isVideoSurface(element)) continue;
       if (!element.isConnected || element === canvas ||
           !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
       const style = getComputedStyle(element);
@@ -144,12 +144,19 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
         if (!transform.is2D || Math.abs(transform.b) > 0.001 || Math.abs(transform.c) > 0.001 ||
             transform.a <= 0 || transform.d <= 0) continue;
       }
-      const boxElement = video ? (element.closest?.('.html5-video-player,.video-js,.plyr,.jwplayer,[data-player]') as HTMLElement | null) ?? element : element;
+      const boxElement = video ? (element.closest?.('#movie_player,.html5-video-player,.video-js,.plyr,.jwplayer,[data-player]') as HTMLElement | null) ?? element : element;
       const rect = boxElement.getBoundingClientRect();
       if (rect.width < 8 || rect.height < 8 || (!video && rect.height > 200) || rect.top >= viewportHeight ||
           rect.bottom <= 0 || rect.right <= 0 || rect.left >= viewportWidth) continue;
       let clipLeft = 0, clipRight = viewportWidth, clipTop = 0, clipBottom = viewportHeight;
       for (let parent = boxElement.parentElement; parent; parent = parent.parentElement) {
+        // Root overflow (and BODY overflow propagated by a visible-overflow root)
+        // clips to the viewport, NOT to their DOM rect. YouTube's BODY is 0px high.
+        if (parent === document.documentElement) continue;
+        if (parent === document.body) {
+          const root = getComputedStyle(document.documentElement);
+          if (root.overflowX === 'visible' && root.overflowY === 'visible') continue;
+        }
         const parentStyle = getComputedStyle(parent);
         const clipX = /hidden|clip|auto|scroll/.test(parentStyle.overflowX);
         const clipY = /hidden|clip|auto|scroll/.test(parentStyle.overflowY);
@@ -229,7 +236,6 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
   function checkGeometry(): void {
     let changed = false;
     for (const element of checks) {
-      if (video && !isVideoSurface(element)) continue;
       const surface = surfaces.find(item => item.element === element);
       if (!element.isConnected || !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
         changed ||= !!surface;
@@ -280,7 +286,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     }
   }
 
-  const spatial = () => { fullscreen = !!document.fullscreenElement; invalidate(true); };
+  const spatial = () => invalidate(true);
   const layout = () => invalidate(video);
   let shifts: PerformanceObserver | undefined;
   if (video && typeof PerformanceObserver !== 'undefined') {
@@ -305,6 +311,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
   if (video) {
     document.addEventListener('transitionrun', motion, true);
     document.addEventListener('animationstart', motion, true);
+    document.addEventListener('yt-navigate-finish', spatial);
+    document.addEventListener('yt-player-updated', spatial);
   }
   window.addEventListener('resize', spatial);
   document.addEventListener('visibilitychange', visibility);
@@ -316,7 +324,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
   return {
     protect(ctx: CanvasRenderingContext2D): void {
       if (!video) return;
-      if (dirty || fullscreen || moving.size) { ctx.clip(empty); hide(); return; }
+      if (dirty || moving.size) { ctx.clip(empty); hide(); return; }
       for (const surface of surfaces) ctx.clip(surface.outside, 'evenodd');
       if (concealed) { canvas.style.removeProperty('visibility'); concealed = false; }
     },
@@ -328,7 +336,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
         if (surface.top - 6 > bottom) break;
         if (x <= surface.left || x >= surface.right || previousBottom > surface.bottom) continue;
         const position = (x - surface.left) / (surface.right - surface.left) * (sampleCount - 1);
-        const left = Math.floor(position), fraction = position - left;
+        // A point just inside the right edge can round to the last sample.
+        const left = Math.min(sampleCount - 2, Math.floor(position)), fraction = position - left;
         const a = surface.samples[left], b = surface.samples[left + 1];
         if (!a.exposed || !b.exposed || a.ceiling <= 0 || b.ceiling <= 0) continue;
         const y = (a.base - Math.min(a.depth, a.ceiling)) * (1 - fraction) +
@@ -399,6 +408,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
       if (video) {
         document.removeEventListener('transitionrun', motion, true);
         document.removeEventListener('animationstart', motion, true);
+        document.removeEventListener('yt-navigate-finish', spatial);
+        document.removeEventListener('yt-player-updated', spatial);
       }
       window.removeEventListener('resize', spatial);
       document.removeEventListener('visibilitychange', visibility);

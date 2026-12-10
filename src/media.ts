@@ -1,6 +1,6 @@
 /** Recognize embeds from the parent document; never bypass cross-origin access. */
 export function isVideoSurface(element: HTMLElement): boolean {
-  if (element.tagName === 'VIDEO') return true;
+  if (element.tagName === 'VIDEO' || element.matches?.('#movie_player,.html5-video-player')) return true;
   if (element.tagName !== 'IFRAME') return false;
   const frame = element as HTMLIFrameElement;
   try {

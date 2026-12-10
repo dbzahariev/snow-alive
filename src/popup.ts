@@ -7,15 +7,17 @@ const value = document.querySelector<HTMLOutputElement>('#count-value')!;
 const status = document.querySelector<HTMLParagraphElement>('#status')!;
 const buttonSnow = document.querySelector<HTMLInputElement>('#button-snow')!;
 const videoProtection = document.querySelector<HTMLInputElement>('#video-protection')!;
+const fullscreenSnow = document.querySelector<HTMLInputElement>('#fullscreen-snow')!;
 let tabId: number;
 let revision = 0;
 let confirmedRevision = 0;
-let confirmed: SnowState = { enabled: false, count: 20, buttonSnow: true, videoProtection: true };
+let confirmed: SnowState = { enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false };
 
 function render(state: SnowState): void {
   enabled.checked = state.enabled;
   buttonSnow.checked = state.buttonSnow;
   videoProtection.checked = state.videoProtection;
+  fullscreenSnow.checked = state.fullscreenSnow;
   count.value = String(state.count);
   value.value = String(state.count);
   status.textContent = state.enabled ? 'Включен в този таб' : 'Изключен в този таб';
@@ -33,7 +35,7 @@ async function update(): Promise<void> {
   try {
     const state = await request({ type: 'snowtab:update', tabId,
       enabled: enabled.checked, count: count.valueAsNumber,
-      buttonSnow: buttonSnow.checked, videoProtection: videoProtection.checked });
+      buttonSnow: buttonSnow.checked, videoProtection: videoProtection.checked, fullscreenSnow: fullscreenSnow.checked });
     if (current > confirmedRevision) {
       confirmed = state;
       confirmedRevision = current;
@@ -51,6 +53,7 @@ enabled.addEventListener('change', () => { void update(); });
 count.addEventListener('input', () => { void update(); });
 buttonSnow.addEventListener('change', () => { void update(); });
 videoProtection.addEventListener('change', () => { void update(); });
+fullscreenSnow.addEventListener('change', () => { void update(); });
 
 void (async () => {
   try {
@@ -63,6 +66,7 @@ void (async () => {
     count.disabled = false;
     buttonSnow.disabled = false;
     videoProtection.disabled = false;
+    fullscreenSnow.disabled = false;
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : 'Възникна грешка.';
   }
