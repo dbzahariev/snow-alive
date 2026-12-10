@@ -11,21 +11,25 @@
 }
 
 import { createButtonSnow } from './button-snow';
+import type { SnowOptions } from './contracts';
 
 export interface SnowEngine {
   stop(): void;
   setParticleCount(count: number): void;
   getTargetParticleCount(): number;
+  setOptions(options: SnowOptions): void;
 }
 
-export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | undefined {
+export function startSnow(canvas: HTMLCanvasElement, count = 20,
+  options: SnowOptions = { buttonSnow: true, videoProtection: true }): SnowEngine | undefined {
   const context = canvas.getContext('2d');
   if (!context) {
     canvas.remove();
     return;
   }
   const ctx = context;
-  const buttons = createButtonSnow(canvas);
+  let buttons = options.buttonSnow ? createButtonSnow(canvas) : undefined;
+  let video = options.videoProtection ? createButtonSnow(canvas, true) : undefined;
   let width = window.innerWidth;
   let height = window.innerHeight;
   let pixelRatio = 0;
@@ -195,6 +199,8 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
     windCosSlow = nextWindCosSlow;
     windCosFast = nextWindCosFast;
     ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    video?.protect(ctx);
     ctx.fillStyle = '#fff';
     let activeCount = flakes.length;
     let write = 0;
@@ -211,11 +217,12 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
         flake.x = ((flake.x + flake.radius) % span + span) % span - flake.radius;
       }
       flake.y += flake.speed * seconds;
-      const onButton = buttons.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius);
+      const onVideo = video?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius) ?? false;
+      const onButton = !onVideo && (buttons?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius) ?? false);
       // Only flakes near the bottom need a surface-profile lookup.
-      if (onButton || (flake.y + flake.radius >= height - maxDepth &&
+      if (onVideo || onButton || (flake.y + flake.radius >= height - maxDepth &&
           flake.y + flake.radius >= height - surfaceDepth(flake.x))) {
-        if (!onButton) deposit(Math.max(0, Math.min(width, flake.x)), flake.radius);
+        if (!onButton && !onVideo) deposit(Math.max(0, Math.min(width, flake.x)), flake.radius);
         if (activeCount > targetCount) {
           activeCount--;
           continue;
@@ -239,8 +246,10 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
       spawnElapsed = 0;
     }
     ctx.globalAlpha = 1;
-    buttons.draw(ctx, seconds);
+    buttons?.draw(ctx, seconds);
+    video?.draw(ctx, seconds);
     drawCover(seconds);
+    ctx.restore();
     frameId = requestAnimationFrame(animate);
   }
 
@@ -258,13 +267,19 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
 
   return {
     setParticleCount,
+    setOptions(next) {
+      if (!next.buttonSnow && buttons) { buttons.stop(); buttons = undefined; }
+      else if (next.buttonSnow && !buttons) buttons = createButtonSnow(canvas);
+      if (!next.videoProtection && video) { video.stop(); video = undefined; }
+      else if (next.videoProtection && !video) video = createButtonSnow(canvas, true);
+    },
     getTargetParticleCount: () => targetCount,
     stop() {
       if (frameId !== undefined) cancelAnimationFrame(frameId);
       frameId = undefined;
       previousTime = undefined;
       spawnElapsed = 0;
-      buttons.stop();
+      buttons?.stop(); video?.stop();
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', updateVisibility);
       flakes.length = 0;

@@ -4,7 +4,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const code = readFileSync(new URL('../../dist/content.js', import.meta.url), 'utf8');
 
-export function tab({ hidden = false, contextAvailable = true, seed = 42, buttons = [] } = {}) {
+export function tab({ hidden = false, contextAvailable = true, seed = 42, buttons = [], videos = [] } = {}) {
   const math = Object.create(Math);
   math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
   const frames = new Map();
@@ -25,6 +25,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   const timers = new Map();
   let timerId = 0;
   const mutations = [], resizes = [];
+  const storageListeners = new Set();
   class MutationObserver {
     constructor(callback) { this.callback = callback; this.connected = false; mutations.push(this); }
     observe() { this.connected = true; }
@@ -71,16 +72,18 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   const document = {
     ...target('document'), hidden,
     getElementById: id => nodes.get(id),
-    querySelectorAll() { queries++; return buttons.filter(button => button.isConnected); },
+    baseURI: 'https://example.com/',
+    querySelectorAll(selector) { queries++; return (selector === 'video,iframe' ? videos : buttons).filter(button => button.isConnected); },
     elementFromPoint(x, y) {
-      return [...buttons].reverse().find(button => {
+      return [...buttons, ...videos].reverse().find(button => {
         const r = button.rect;
         return button.isConnected && button.visible && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
       }) ?? null;
     },
     createElement() {
       return {
-        style: { setProperty() {} }, setAttribute() {},
+        style: { values: new Map(), setProperty(key, value) { this.values.set(key, value); },
+          removeProperty(key) { this.values.delete(key); }, getPropertyValue(key) { return this.values.get(key) ?? ''; } }, setAttribute() {},
         getContext: () => contextAvailable ? context : null,
         isConnected: false,
         contains() { return false; },
@@ -92,6 +95,8 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   const window = { ...target('window'), innerWidth: 1000, innerHeight: 800, devicePixelRatio: 2 };
   const world = createContext({
     document, window, Math: math, Path2D, MutationObserver, ResizeObserver,
+    URL,
+    chrome: { storage: { onChanged: { addListener: fn => storageListeners.add(fn), removeListener: fn => storageListeners.delete(fn) } } },
     getComputedStyle: element => element.computed,
     setTimeout(fn) { timers.set(++timerId, fn); return timerId; },
     clearTimeout(id) { timers.delete(id); },
@@ -112,6 +117,8 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     recordRectRead() { rectReads++; },
     pendingLayout() { return timers.size; },
     observers() { return { mutations, resizes }; },
+    settings(values) { const changes = Object.fromEntries(Object.entries(values).map(([key, newValue]) => [key, { newValue }])); for (const fn of storageListeners) fn(changes, 'local'); },
+    storageListenerCount() { return storageListeners.size; },
     mutate(target = document.documentElement) { for (const observer of mutations) if (observer.connected) observer.callback([{ target }]); },
     flushLayout() { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } },
     inject() { runInContext(code, world); },
@@ -122,7 +129,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
       runInContext(code, world);
       return world.snowTab.update({ enabled: !world.snowTab.getState().enabled, count: 150 });
     },
-    emit(key) { for (const fn of events.get(key) ?? []) fn(); },
+    emit(key, event) { for (const fn of events.get(key) ?? []) fn(event ? { type: key.split(':')[1], ...event } : undefined); },
     listenerCount() { return [...events.values()].reduce((sum, set) => sum + set.size, 0); },
     tick(time) {
       assert.equal(frames.size, 1);

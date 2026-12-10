@@ -12,21 +12,26 @@ function validCount(value: unknown): value is number {
 
 async function handle(request: SnowRequest): Promise<SnowResponse> {
   try {
-    const saved = await chrome.storage.local.get({ particleCount: 20 });
+    const saved = await chrome.storage.local.get({ particleCount: 20, buttonSnow: true, videoProtection: true });
     const preferred = validCount(saved.particleCount) ? saved.particleCount : 20;
+    const options = { buttonSnow: typeof saved.buttonSnow === 'boolean' ? saved.buttonSnow : true,
+      videoProtection: typeof saved.videoProtection === 'boolean' ? saved.videoProtection : true };
     const target = { tabId: request.tabId };
     let [result] = await chrome.scripting.executeScript({ target, func: controlPage });
     if (!result?.result) {
       await chrome.scripting.executeScript({ target, files: ['content.js'] });
     }
     if (request.type === 'snowtab:update') {
+      if (request.buttonSnow !== undefined) options.buttonSnow = request.buttonSnow;
+      if (request.videoProtection !== undefined) options.videoProtection = request.videoProtection;
+      await chrome.storage.local.set(options);
       if (request.count !== undefined) {
         await chrome.storage.local.set({ particleCount: request.count });
       }
       [result] = await chrome.scripting.executeScript({ target, func: controlPage,
-        args: [{ enabled: request.enabled, count: request.count }] });
+        args: [{ enabled: request.enabled, count: request.count, ...options }] });
     } else {
-      [result] = await chrome.scripting.executeScript({ target, func: controlPage });
+      [result] = await chrome.scripting.executeScript({ target, func: controlPage, args: [options] });
     }
     const state = result?.result;
     if (!state) throw new Error('SnowTab controller is unavailable');
@@ -45,6 +50,8 @@ chrome.runtime.onMessage.addListener((request: SnowRequest, sender, sendResponse
       !['snowtab:get', 'snowtab:update'].includes(request.type) ||
       !Number.isInteger(request.tabId) || request.tabId < 0 ||
       (request.count !== undefined && !validCount(request.count)) ||
+      (request.buttonSnow !== undefined && typeof request.buttonSnow !== 'boolean') ||
+      (request.videoProtection !== undefined && typeof request.videoProtection !== 'boolean') ||
       (request.enabled !== undefined && typeof request.enabled !== 'boolean')) return false;
 
   const previous = pending.get(request.tabId) ?? Promise.resolve();

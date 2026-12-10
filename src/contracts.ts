@@ -1,9 +1,16 @@
-export interface SnowState {
+export interface SnowOptions {
+  buttonSnow: boolean;
+  videoProtection: boolean;
+}
+
+export interface SnowState extends SnowOptions {
   enabled: boolean;
   count: number;
 }
 
 export interface SnowUpdate {
+  buttonSnow?: boolean;
+  videoProtection?: boolean;
   enabled?: boolean;
   count?: number;
 }

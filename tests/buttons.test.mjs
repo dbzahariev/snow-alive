@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { transformWithOxc } from 'vite';
+import { surfaceCode as moduleCode } from './helpers/surface-module.mjs';
 import { tab } from './helpers/tab.mjs';
-
-const source = readFileSync(new URL('../src/button-snow.ts', import.meta.url), 'utf8');
-const transformed = await transformWithOxc(source, 'button-snow.ts');
-const moduleCode = transformed.code.replace(/export\s+(?=function)/g, '').replace(/export\s*\{[^}]*\};?/g, '');
 
 function button({ left = 100, top = 120, width = 160, height = 36, radius = '18px', tag = 'button' } = {}) {
   return {
@@ -142,4 +137,31 @@ test('scrolling a connected button offscreen and back retains its accumulated sn
   ctx.clearRect(); snow.draw(ctx, 0);
   assert.deepEqual(page.paths().at(-1), original);
   snow.stop();
+});
+
+test('hover/focus style changes keep snow visible and avoid full DOM scans or history resets', () => {
+  const { page, snow, ctx, buttons } = setup();
+  for (let i = 0; i < 12; i++) { snow.land(0, 120, 180, 3); snow.draw(ctx, 0.1); }
+  const original = page.paths().at(-1);
+  const reads = page.domReads();
+  buttons[0].closest = () => buttons[0];
+  page.emit('document:pointerover', { target: buttons[0] });
+  ctx.clearRect(); snow.draw(ctx, 0);
+  assert.deepEqual(page.paths().at(-1), original, 'pending hover checks must not hide snow');
+  page.flushLayout();
+  assert.equal(page.domReads().queries, reads.queries);
+  page.emit('document:focusin', { target: buttons[0] }); page.flushLayout();
+  assert.equal(page.domReads().queries, reads.queries);
+  // A transient occlusion used to clamp all depths and targets to zero.
+  const hit = page.document.elementFromPoint;
+  page.document.elementFromPoint = () => ({});
+  page.mutate(); page.flushLayout();
+  page.document.elementFromPoint = hit;
+  page.mutate(); page.flushLayout();
+  ctx.clearRect(); snow.draw(ctx, 0);
+  assert.deepEqual(page.paths().at(-1), original, 'temporary hit-testing failures must not erase the drift');
+  buttons[0].computed.borderTopLeftRadius = '17px';
+  page.emit('document:transitionend', { target: buttons[0] }); page.flushLayout(); page.flushLayout();
+  ctx.clearRect(); snow.draw(ctx, 0);
+  assert.ok(page.paths().at(-1).some(([, y]) => y < 119), 'radius changes must retain accumulated depth');
 });

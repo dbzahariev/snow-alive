@@ -1,5 +1,5 @@
 import { startSnow, type SnowEngine } from './snow-engine';
-import type { SnowController, SnowState } from './contracts';
+import type { SnowController, SnowState, SnowOptions } from './contracts';
 
 (() => {
   const state = globalThis as typeof globalThis & { snowTab?: SnowController };
@@ -8,22 +8,35 @@ import type { SnowController, SnowState } from './contracts';
   let engine: SnowEngine | undefined;
   let canvas: HTMLCanvasElement | undefined;
   let count = 20;
+  const options: SnowOptions = { buttonSnow: true, videoProtection: true };
+
+  function settingsChanged(changes: Record<string, chrome.storage.StorageChange>, area: string): void {
+    if (area !== 'local') return;
+    for (const key of ['buttonSnow', 'videoProtection'] as const) {
+      if (typeof changes[key]?.newValue === 'boolean') options[key] = changes[key].newValue;
+    }
+    engine?.setOptions(options);
+  }
 
   function stop(): void {
     engine?.stop();
+    chrome.storage.onChanged.removeListener(settingsChanged);
     engine = undefined;
     canvas = undefined;
   }
 
   function getState(): SnowState {
     if (engine && !canvas?.isConnected) stop();
-    return { enabled: !!engine, count: engine?.getTargetParticleCount() ?? count };
+    return { enabled: !!engine, count: engine?.getTargetParticleCount() ?? count, ...options };
   }
 
   state.snowTab = {
     getState,
     update(update) {
       getState();
+      if (typeof update.buttonSnow === 'boolean') options.buttonSnow = update.buttonSnow;
+      if (typeof update.videoProtection === 'boolean') options.videoProtection = update.videoProtection;
+      engine?.setOptions(options);
       if (update.count !== undefined) {
         count = Number.isFinite(update.count)
           ? Math.max(10, Math.min(150, Math.round(update.count / 10) * 10)) : 20;
@@ -36,11 +49,12 @@ import type { SnowController, SnowState } from './contracts';
         canvas.setAttribute('aria-hidden', 'true');
         canvas.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;display:block!important;pointer-events:none!important;z-index:2147483647!important;background:transparent!important;';
         document.documentElement.append(canvas);
-        engine = startSnow(canvas, count);
+        engine = startSnow(canvas, count, options);
         if (!engine) {
           canvas = undefined;
           throw new Error('Canvas 2D is unavailable');
         }
+        chrome.storage.onChanged.addListener(settingsChanged);
       }
       return getState();
     },

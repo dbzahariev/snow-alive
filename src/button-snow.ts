@@ -1,13 +1,17 @@
+import { isVideoSurface } from './media';
+
 interface Sample {
   x: number;
   base: number;
   ceiling: number;
   target: number;
   depth: number;
+  exposed: boolean;
 }
 
 interface Surface {
   element: HTMLElement;
+  boxElement: HTMLElement;
   left: number;
   right: number;
   top: number;
@@ -17,6 +21,7 @@ interface Surface {
   outside: Path2D;
   bounds: Path2D;
   masks: Path2D[];
+  corners: string;
   settled?: Path2D;
 }
 
@@ -48,26 +53,85 @@ function createProfile(): number[] {
   return profile.map(depth => depth / maximum);
 }
 
+const topOf = (sample: Sample) => sample.base - (sample.exposed ? Math.min(sample.depth, sample.ceiling) : 0);
+
 /** Experimental DOM geometry cache; land() and draw() never read the DOM. */
-export function createButtonSnow(canvas: HTMLCanvasElement) {
+export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
   let surfaces: Surface[] = [];
   let history = new WeakMap<HTMLElement, { samples: Sample[]; profile: number[] }>();
   let dirty = false;
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let checkTimer = false;
+  let concealed = false;
+  const moving = new Map<EventTarget, Set<string>>();
+  let fullscreen = !!document.fullscreenElement;
+  const frames = new Map<Document, MutationObserver>();
   const observed = new Set<Element>();
+  const checks = new Set<HTMLElement>();
+  let candidates: HTMLElement[] = [];
+  const sourceSelector = video ? 'video,iframe' : selector;
+  const empty = new Path2D();
+  const hide = () => {
+    if (video && !concealed) { canvas.style.setProperty('visibility', 'hidden', 'important'); concealed = true; }
+  };
   const observer = new MutationObserver(records => {
-    if (records.some(record => record.target !== canvas && !canvas.contains(record.target))) invalidate();
+    const relevant = records.filter(record => record.target !== canvas && !canvas.contains(record.target));
+    if (!relevant.length) return;
+    if (video) {
+      const discovery = relevant.some(record =>
+        (record.attributeName === 'src' && (record.target as Element).matches?.('video,iframe')) ||
+        Array.from(record.addedNodes ?? []).some(node => (node as Element).matches?.('video,iframe') ||
+          (node as Element).querySelector?.('video,iframe')));
+      if (discovery) { dirty = true; hide(); invalidate(false); return; }
+      // Hover colour/class changes do not invalidate masks or scan the DOM.
+      for (const element of candidates) checks.add(element);
+      checkGeometry();
+    } else if (!video && relevant.every(record => record.type === 'attributes' &&
+        ['class', 'style'].includes(record.attributeName ?? '') && history.has(record.target as HTMLElement))) {
+      for (const record of relevant) checks.add(record.target as HTMLElement);
+      scheduleCheck();
+    } else invalidate(video);
   });
-  const sizes = new ResizeObserver(() => invalidate());
+  const sizes = new ResizeObserver(() => {
+    if (video) invalidate(true);
+    else { for (const surface of surfaces) checks.add(surface.element); scheduleCheck(); }
+  });
 
   function refresh(): void {
     timer = undefined;
+    checkTimer = false;
     if (stopped || document.hidden) return;
     const next: Surface[] = [];
+    fullscreen = !!document.fullscreenElement;
+    for (const target of moving.keys()) if ((target as Node).isConnected === false) moving.delete(target);
     const viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
-    for (const element of document.querySelectorAll<HTMLElement>(selector)) {
-      if (next.length >= maxSurfaces) break;
+    const allCandidates = Array.from(document.querySelectorAll<HTMLElement>(sourceSelector));
+    candidates = video ? allCandidates.filter(isVideoSurface) : allCandidates;
+    if (video) {
+      const live = new Set<Document>();
+      for (const element of allCandidates) {
+        if (element.tagName !== 'IFRAME') continue;
+        try {
+          const doc = (element as HTMLIFrameElement).contentDocument;
+          if (!doc?.documentElement) continue;
+          live.add(doc);
+          if (!frames.has(doc)) {
+            let recognized = isVideoSurface(element);
+            const inner = new MutationObserver(() => {
+              const next = isVideoSurface(element);
+              if (next !== recognized) { recognized = next; dirty = true; hide(); invalidate(false); }
+            });
+            inner.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
+            frames.set(doc, inner);
+          }
+        } catch { /* Cross-origin frames are protected using the outer rectangle. */ }
+      }
+      for (const [doc, observer] of frames) if (!live.has(doc)) { observer.disconnect(); frames.delete(doc); }
+    }
+    for (const element of candidates) {
+      if (!video && next.length >= maxSurfaces) break;
+      if (video && !isVideoSurface(element)) continue;
       if (!element.isConnected || element === canvas ||
           !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
       const style = getComputedStyle(element);
@@ -75,16 +139,17 @@ export function createButtonSnow(canvas: HTMLCanvasElement) {
           (style.display === 'inline' ||
            (style.backgroundColor === 'rgba(0, 0, 0, 0)' && parseFloat(style.borderTopWidth) === 0))) continue;
       // Rectangles cannot reliably describe rotated/skewed button contours.
-      if (style.transform !== 'none') {
+      if (!video && style.transform !== 'none') {
         const transform = new DOMMatrixReadOnly(style.transform);
         if (!transform.is2D || Math.abs(transform.b) > 0.001 || Math.abs(transform.c) > 0.001 ||
             transform.a <= 0 || transform.d <= 0) continue;
       }
-      const rect = element.getBoundingClientRect();
-      if (rect.width < 8 || rect.height < 8 || rect.height > 200 || rect.top >= viewportHeight ||
+      const boxElement = video ? (element.closest?.('.html5-video-player,.video-js,.plyr,.jwplayer,[data-player]') as HTMLElement | null) ?? element : element;
+      const rect = boxElement.getBoundingClientRect();
+      if (rect.width < 8 || rect.height < 8 || (!video && rect.height > 200) || rect.top >= viewportHeight ||
           rect.bottom <= 0 || rect.right <= 0 || rect.left >= viewportWidth) continue;
       let clipLeft = 0, clipRight = viewportWidth, clipTop = 0, clipBottom = viewportHeight;
-      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+      for (let parent = boxElement.parentElement; parent; parent = parent.parentElement) {
         const parentStyle = getComputedStyle(parent);
         const clipX = /hidden|clip|auto|scroll/.test(parentStyle.overflowX);
         const clipY = /hidden|clip|auto|scroll/.test(parentStyle.overflowY);
@@ -94,12 +159,14 @@ export function createButtonSnow(canvas: HTMLCanvasElement) {
           if (clipY) { clipTop = Math.max(clipTop, box.top); clipBottom = Math.min(clipBottom, box.bottom); }
         }
       }
-      if (rect.top < clipTop || rect.top >= clipBottom || rect.right <= clipLeft || rect.left >= clipRight) continue;
+      if ((!video && rect.top < clipTop) || rect.bottom <= clipTop || rect.top >= clipBottom || rect.right <= clipLeft || rect.left >= clipRight) continue;
       const scaleX = rect.width / (element.offsetWidth || rect.width);
       const scaleY = rect.height / (element.offsetHeight || rect.height);
-      const radii = [style.borderTopLeftRadius, style.borderTopRightRadius,
-        style.borderBottomRightRadius, style.borderBottomLeftRadius]
+      const cornerValues = [style.borderTopLeftRadius, style.borderTopRightRadius,
+        style.borderBottomRightRadius, style.borderBottomLeftRadius];
+      const radii = cornerValues
         .map(value => corner(value, rect.width, rect.height, scaleX, scaleY));
+      if (video) for (const radius of radii) { radius.x = 0; radius.y = 0; }
       const [tl, tr, br, bl] = radii;
       const factor = Math.min(1, rect.width / ((tl.x + tr.x) || 1), rect.width / ((bl.x + br.x) || 1),
         rect.height / ((tl.y + bl.y) || 1), rect.height / ((tr.y + br.y) || 1));
@@ -107,7 +174,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement) {
       const previous = history.get(element);
       const profile = previous?.profile ?? createProfile();
       const samples = previous?.samples ?? Array.from({ length: sampleCount }, () =>
-        ({ x: 0, base: 0, ceiling: 0, target: 0, depth: 0 }));
+        ({ x: 0, base: 0, ceiling: 0, target: 0, depth: 0, exposed: false }));
       let visible = false;
       for (let i = 0; i < samples.length; i++) {
         const localX = i / (samples.length - 1) * rect.width;
@@ -122,23 +189,23 @@ export function createButtonSnow(canvas: HTMLCanvasElement) {
         sample.base = rect.top + curve - 0.5;
         const hit = document.elementFromPoint(sample.x, sample.base + 1);
         const exposed = sample.x >= clipLeft && sample.x <= clipRight && sample.base >= clipTop &&
-          sample.base < clipBottom && !!hit && (hit === element || element.contains(hit));
-        sample.ceiling = exposed ? Math.min(6, rect.height * 0.18) * profile[i] : 0;
-        sample.target = Math.min(sample.target, sample.ceiling);
-        sample.depth = Math.min(sample.depth, sample.ceiling);
+          sample.base < clipBottom && !!hit && (hit === boxElement || boxElement.contains(hit));
+        // Occlusion and transient styles must never erase the accumulated history.
+        sample.ceiling = Math.min(6, rect.height * 0.18) * profile[i];
+        sample.exposed = exposed;
         visible ||= exposed;
       }
-      if (!visible) continue;
+      if (!visible && !video) continue;
       history.set(element, { samples, profile });
       const outside = new Path2D();
       outside.rect(0, 0, viewportWidth, viewportHeight);
       outside.roundRect(rect.left, rect.top, rect.width, rect.height, radii);
       const bounds = new Path2D();
       bounds.rect(clipLeft, clipTop, Math.max(0, clipRight - clipLeft), Math.max(0, clipBottom - clipTop));
-      next.push({ element, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
-        samples, profile, outside, bounds, masks: [] });
+      next.push({ element, boxElement, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+        samples, profile, outside, bounds, masks: [], corners: cornerValues.join('|') });
     }
-    const nextObserved = new Set<Element>([document.documentElement, ...next.map(surface => surface.element)]);
+    const nextObserved = new Set<Element>([document.documentElement, ...next.flatMap(surface => [surface.element, surface.boxElement])]);
     for (const element of observed) if (!nextObserved.has(element)) { sizes.unobserve(element); observed.delete(element); }
     for (const element of nextObserved) if (!observed.has(element)) { sizes.observe(element); observed.add(element); }
     for (const surface of next) {
@@ -150,10 +217,77 @@ export function createButtonSnow(canvas: HTMLCanvasElement) {
     dirty = false;
   }
 
-  function invalidate(): void {
+  function invalidate(spatial = true): void {
     if (stopped) return;
-    dirty = true;
+    if (video && !candidates.length && !surfaces.length) spatial = false;
+    dirty ||= spatial;
+    if (spatial) hide();
+    if (timer !== undefined && checkTimer) { clearTimeout(timer); timer = undefined; checkTimer = false; }
     if (timer === undefined && !document.hidden) timer = setTimeout(refresh, 80);
+  }
+
+  function checkGeometry(): void {
+    let changed = false;
+    for (const element of checks) {
+      if (video && !isVideoSurface(element)) continue;
+      const surface = surfaces.find(item => item.element === element);
+      if (!element.isConnected || !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
+        changed ||= !!surface;
+        continue;
+      }
+      const rect = (surface?.boxElement ?? element).getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const corners = [style.borderTopLeftRadius, style.borderTopRightRadius,
+        style.borderBottomRightRadius, style.borderBottomLeftRadius].join('|');
+      changed ||= !surface || Math.abs(rect.left - surface.left) > 0.5 || Math.abs(rect.right - surface.right) > 0.5 ||
+        Math.abs(rect.top - surface.top) > 0.5 || Math.abs(rect.bottom - surface.bottom) > 0.5 || corners !== surface.corners;
+    }
+    checks.clear();
+    if (changed) invalidate(video);
+  }
+
+  function scheduleCheck(): void {
+    if (timer !== undefined || document.hidden || stopped) return;
+    checkTimer = true;
+    timer = setTimeout(() => { timer = undefined; checkTimer = false; checkGeometry(); }, 80);
+  }
+
+  function visual(event: Event): void {
+    if (video && event?.target && /^(transition|animation)(end|cancel)$/.test(event.type)) {
+      const active = moving.get(event.target);
+      active?.delete(motionKey(event));
+      if (active && !active.size) moving.delete(event.target);
+      if (active) invalidate(true);
+    }
+    if (video) { for (const element of candidates) checks.add(element); }
+    else {
+      const element = (event?.target as Element | undefined)?.closest?.(selector) as HTMLElement | null;
+      if (element && history.has(element)) checks.add(element);
+    }
+    if (checks.size) scheduleCheck();
+  }
+
+  function motionKey(event: Event): string {
+    return event.type.startsWith('animation') ? `a:${(event as AnimationEvent).animationName}` :
+      `t:${(event as TransitionEvent).propertyName}`;
+  }
+
+  function motion(event: Event): void {
+    const target = event.target as Element | null;
+    if (video && target && candidates.some(element => element === target || target.contains?.(element))) {
+      if (!moving.has(target)) moving.set(target, new Set());
+      moving.get(target)!.add(motionKey(event)); invalidate(true);
+    }
+  }
+
+  const spatial = () => { fullscreen = !!document.fullscreenElement; invalidate(true); };
+  const layout = () => invalidate(video);
+  let shifts: PerformanceObserver | undefined;
+  if (video && typeof PerformanceObserver !== 'undefined') {
+    try {
+      shifts = new PerformanceObserver(() => { for (const element of candidates) checks.add(element); checkGeometry(); });
+      shifts.observe({ type: 'layout-shift' });
+    } catch { shifts?.disconnect(); shifts = undefined; }
   }
 
   function visibility(): void {
@@ -163,16 +297,29 @@ export function createButtonSnow(canvas: HTMLCanvasElement) {
     else refresh();
   }
 
-  const events = ['scroll', 'load', 'transitionend', 'animationend'] as const;
-  for (const event of events) document.addEventListener(event, invalidate, { capture: true, passive: true });
-  window.addEventListener('resize', invalidate);
+  const events = ['transitionend', 'transitioncancel', 'animationend', 'animationcancel', 'pointerover', 'pointerout', 'focusin', 'focusout'] as const;
+  for (const event of events) document.addEventListener(event, visual, { capture: true, passive: true });
+  document.addEventListener('scroll', spatial, { capture: true, passive: true });
+  document.addEventListener('load', layout, true);
+  document.addEventListener('fullscreenchange', spatial);
+  if (video) {
+    document.addEventListener('transitionrun', motion, true);
+    document.addEventListener('animationstart', motion, true);
+  }
+  window.addEventListener('resize', spatial);
   document.addEventListener('visibilitychange', visibility);
-  document.fonts?.addEventListener('loadingdone', invalidate);
+  document.fonts?.addEventListener('loadingdone', layout);
   observer.observe(document.documentElement, { subtree: true, childList: true, characterData: true,
-    attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'aria-expanded', 'role', 'type', 'href', 'open'] });
+    attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'aria-expanded', 'role', 'type', 'href', 'src', 'open'] });
   if (!document.hidden) refresh();
 
   return {
+    protect(ctx: CanvasRenderingContext2D): void {
+      if (!video) return;
+      if (dirty || fullscreen || moving.size) { ctx.clip(empty); hide(); return; }
+      for (const surface of surfaces) ctx.clip(surface.outside, 'evenodd');
+      if (concealed) { canvas.style.removeProperty('visibility'); concealed = false; }
+    },
     land(previousBottom: number, bottom: number, x: number, radius: number): boolean {
       if (dirty || stopped) return false;
       let landing: Surface | undefined;
@@ -183,8 +330,9 @@ export function createButtonSnow(canvas: HTMLCanvasElement) {
         const position = (x - surface.left) / (surface.right - surface.left) * (sampleCount - 1);
         const left = Math.floor(position), fraction = position - left;
         const a = surface.samples[left], b = surface.samples[left + 1];
-        if (a.ceiling <= 0 || b.ceiling <= 0) continue;
-        const y = (a.base - a.depth) * (1 - fraction) + (b.base - b.depth) * fraction;
+        if (!a.exposed || !b.exposed || a.ceiling <= 0 || b.ceiling <= 0) continue;
+        const y = (a.base - Math.min(a.depth, a.ceiling)) * (1 - fraction) +
+          (b.base - Math.min(b.depth, b.ceiling)) * fraction;
         if (previousBottom <= y && bottom >= y && y < landingY) { landing = surface; landingY = y; }
       }
       if (!landing) return false;
@@ -203,7 +351,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement) {
         let visible = false, settled = true;
         for (const sample of surface.samples) {
           sample.depth += (sample.target - sample.depth) * blend;
-          visible ||= sample.depth > 0.000001;
+          visible ||= sample.exposed && sample.depth > 0.000001;
           if (sample.target - sample.depth > 0.000001) settled = false;
         }
         if (!visible) continue;
@@ -215,14 +363,13 @@ export function createButtonSnow(canvas: HTMLCanvasElement) {
           const path = settled ? new Path2D() : ctx;
           if (!settled) ctx.beginPath();
           const samples = surface.samples;
-          path.moveTo(samples[0].x, samples[0].base - samples[0].depth);
+          path.moveTo(samples[0].x, topOf(samples[0]));
           for (let i = 1; i < samples.length; i++) {
             const a = samples[i - 1], b = samples[i];
-            path.quadraticCurveTo(a.x, a.base - a.depth, (a.x + b.x) / 2,
-              (a.base - a.depth + b.base - b.depth) / 2);
+            path.quadraticCurveTo(a.x, topOf(a), (a.x + b.x) / 2, (topOf(a) + topOf(b)) / 2);
           }
           const last = samples[samples.length - 1];
-          path.lineTo(last.x, last.base - last.depth);
+          path.lineTo(last.x, topOf(last));
           for (let i = samples.length - 1; i >= 0; i--) path.lineTo(samples[i].x, samples[i].base);
           path.closePath();
           if (settled) { surface.settled = path as Path2D; ctx.fill(surface.settled); }
@@ -237,12 +384,25 @@ export function createButtonSnow(canvas: HTMLCanvasElement) {
       timer = undefined;
       observer.disconnect();
       sizes.disconnect();
+      shifts?.disconnect();
+      for (const observer of frames.values()) observer.disconnect();
+      frames.clear();
       observed.clear();
       history = new WeakMap();
-      for (const event of events) document.removeEventListener(event, invalidate, true);
-      window.removeEventListener('resize', invalidate);
+      checks.clear(); candidates = [];
+      moving.clear();
+      if (concealed) canvas.style.removeProperty('visibility');
+      for (const event of events) document.removeEventListener(event, visual, true);
+      document.removeEventListener('scroll', spatial, true);
+      document.removeEventListener('load', layout, true);
+      document.removeEventListener('fullscreenchange', spatial);
+      if (video) {
+        document.removeEventListener('transitionrun', motion, true);
+        document.removeEventListener('animationstart', motion, true);
+      }
+      window.removeEventListener('resize', spatial);
       document.removeEventListener('visibilitychange', visibility);
-      document.fonts?.removeEventListener('loadingdone', invalidate);
+      document.fonts?.removeEventListener('loadingdone', layout);
       surfaces = [];
     },
   };
