@@ -4,6 +4,9 @@
   radius: number;
   opacity: number;
   speed: number;
+  swayAmplitude: number;
+  swayFrequency: number;
+  swayPhase: number;
 }
 
 export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
@@ -17,12 +20,16 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
   let height = window.innerHeight;
   let frameId: number | undefined;
   let previousTime: number | undefined;
+  let elapsed = 0;
   const flakes: Snowflake[] = Array.from({ length: 150 }, () => ({
     x: Math.random() * width,
     y: Math.random() * height,
     radius: 1 + Math.random() * 3,
     opacity: 0.3 + Math.random() * 0.6,
     speed: 25 + Math.random() * 65,
+    swayAmplitude: 6 + Math.random() * 12,
+    swayFrequency: 0.5 + Math.random() * 0.8,
+    swayPhase: Math.random() * Math.PI * 2,
   }));
 
   function resize(): void {
@@ -45,8 +52,24 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
   function animate(time: number): void {
     const seconds = previousTime === undefined ? 0 : Math.min((time - previousTime) / 1000, 0.1);
     previousTime = time;
+    const previousElapsed = elapsed;
+    elapsed += seconds;
+    // Integrate a shared, slowly changing wind velocity (at most 18 px/s).
+    // Animation time pauses with the tab, so resuming never advances the wind.
+    const windDrift =
+      (12 / 0.13) * (Math.cos(previousElapsed * 0.13) - Math.cos(elapsed * 0.13)) +
+      (6 / 0.31) * (Math.cos(previousElapsed * 0.31) - Math.cos(elapsed * 0.31));
     ctx.clearRect(0, 0, width, height);
     for (const flake of flakes) {
+      // Difference of offsets gives smooth sway without frame-rate-dependent drift.
+      flake.x += windDrift + flake.swayAmplitude * (
+        Math.sin(elapsed * flake.swayFrequency + flake.swayPhase) -
+        Math.sin(previousElapsed * flake.swayFrequency + flake.swayPhase)
+      );
+      const span = width + 2 * flake.radius;
+      if (flake.x < -flake.radius || flake.x > width + flake.radius) {
+        flake.x = ((flake.x + flake.radius) % span + span) % span - flake.radius;
+      }
       flake.y += flake.speed * seconds;
       if (flake.y - flake.radius > height) {
         flake.y = -flake.radius;
