@@ -5,8 +5,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const code = readFileSync(new URL('../dist/content.js', import.meta.url), 'utf8');
 
-function tab({ hidden = false, contextAvailable = true } = {}) {
-  let seed = 42;
+function tab({ hidden = false, contextAvailable = true, seed = 42 } = {}) {
   const math = Object.create(Math);
   math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
   const frames = new Map();
@@ -230,8 +229,41 @@ test('cover grows smoothly and unevenly, stays capped, pauses, resizes and reset
     assert.ok(depths().every(depth => depth >= 0 && depth <= 30));
   }
   assert.ok(Math.max(...depths()) > 29, 'long accumulation approaches the cap');
+  // Inspect the actual surface, excluding the path's bottom closing corners.
+  const matureSurface = depths().slice(1, -1);
+  assert.ok(Math.min(...matureSurface) < 10, 'mature valleys must remain visibly deep');
+  assert.ok(Math.max(...matureSurface) - Math.min(...matureSurface) > 18);
   t.click();
   assert.equal(t.nodes.size, 0); assert.equal(t.listenerCount(), 0);
   t.click(); t.tick(500000);
   assert.ok(depths().every(depth => depth === 0), 'restarting clears accumulated snow');
+});
+
+test('mature drifts keep distinct irregular peaks and valleys across random profiles', () => {
+  const profiles = [];
+  for (const seed of [1, 42, 812]) {
+    const t = tab({ seed }); t.click();
+    t.window.innerHeight = 60; t.emit('window:resize');
+    t.tick(0);
+    // Thirty simulated minutes, enough to saturate the previous flat profile.
+    for (let frame = 1; frame <= 18000; frame++) t.tick(frame * 100);
+    const path = t.cover();
+    // Quadratic control points are the profile samples (the last sample is a line).
+    const samples = path.slice(2, -2).filter((_, i) => i % 2 === 0)
+      .map(([x, y]) => ({ x, depth: 60 - y }));
+    const peaks = [], valleys = [];
+    for (let i = 1; i < samples.length - 1; i++) {
+      const a = samples[i - 1].depth, b = samples[i].depth, c = samples[i + 1].depth;
+      if (b > a && b > c) peaks.push(samples[i]);
+      if (b < a && b < c) valleys.push(samples[i]);
+    }
+    assert.ok(peaks.length >= 3 && valleys.length >= 2);
+    assert.ok(peaks.every(p => p.depth > 19 && p.depth <= 30));
+    assert.ok(valleys.every(p => p.depth < 10));
+    assert.ok(Math.max(...peaks.map(p => p.depth)) - Math.min(...peaks.map(p => p.depth)) > 1);
+    const gaps = peaks.slice(1).map((p, i) => p.x - peaks[i].x);
+    assert.ok(Math.max(...gaps) - Math.min(...gaps) > 10, 'peak spacing must not repeat');
+    profiles.push(samples.map(p => p.depth.toFixed(2)).join(','));
+  }
+  assert.equal(new Set(profiles).size, 3, 'each activation can create a different silhouette');
 });

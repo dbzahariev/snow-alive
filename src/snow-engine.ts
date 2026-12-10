@@ -22,8 +22,6 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
   let previousTime: number | undefined;
   let elapsed = 0;
   const maxDepth = 30; // CSS pixels, independent of devicePixelRatio.
-  // Normalized horizontal samples keep the cover anchored through viewport resizing.
-  const snow = Array.from({ length: 129 }, () => ({ depth: 0, target: 0 }));
 
   function deposit(x: number, radius: number): void {
     const spread = 24 + radius * 8;
@@ -31,8 +29,8 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
       const distance = (i / (snow.length - 1) * width - x) / spread;
       const amount = (0.25 + radius * 0.15) * Math.exp(-distance * distance / 2);
       const sample = snow[i];
-      // Approach the cap smoothly rather than clipping the tops of the mounds.
-      sample.target += amount * (1 - sample.target / maxDepth);
+      // Each position approaches its own persistent ceiling; valleys never fill flat.
+      sample.target += amount * (1 - sample.target / sample.ceiling);
     }
   }
 
@@ -65,6 +63,30 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
     swayFrequency: 0.5 + Math.random() * 0.8,
     swayPhase: Math.random() * Math.PI * 2,
   }));
+
+  // Irregularly spaced peaks and valleys define a stable, non-repeating silhouette.
+  // Independent widths on either side of a peak avoid symmetric mounds.
+  const moundCount = Math.max(3, Math.ceil(width / 220));
+  const tallest = 1 + 2 * Math.floor(Math.random() * moundCount);
+  const knots = Array.from({ length: moundCount * 2 + 1 }, (_, i) => ({
+    x: 0,
+    spacing: 0.5 + Math.random(),
+    depth: i % 2 === 0 ? 4 + Math.random() * 5 :
+      i === tallest ? maxDepth : 20 + Math.random() * 8,
+  }));
+  for (let i = 1; i < knots.length; i++) knots[i].x = knots[i - 1].x + knots[i].spacing;
+  const totalWidth = knots[knots.length - 1].x;
+  for (const knot of knots) knot.x /= totalWidth;
+  // Normalized samples preserve the silhouette and CSS depth on viewport resize.
+  const snow = Array.from({ length: 129 }, (_, i) => {
+    const x = i / 128;
+    const right = knots.findIndex(knot => knot.x >= x);
+    const a = knots[Math.max(0, right - 1)];
+    const b = knots[right];
+    const fraction = a === b ? 0 : (x - a.x) / (b.x - a.x);
+    const blend = (1 - Math.cos(fraction * Math.PI)) / 2;
+    return { depth: 0, target: 0, ceiling: a.depth + (b.depth - a.depth) * blend };
+  });
 
   function resize(): void {
     const oldWidth = width;
