@@ -13,6 +13,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42 } = {})
   let nextFrame = 0;
   let arcs = [];
   let cover = [];
+  let opacities = [];
   let pathCount = 0;
   class Path2D {
     points = [];
@@ -23,9 +24,9 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42 } = {})
     closePath() {}
   }
   const context = {
-    setTransform() {}, clearRect() { arcs = []; cover = []; }, beginPath() {},
+    setTransform() {}, clearRect() { arcs = []; cover = []; opacities = []; }, beginPath() {},
     fill(path) { if (path) cover = path.points; },
-    arc(...args) { arcs.push(args); },
+    arc(...args) { arcs.push(args); opacities.push(this.globalAlpha); },
     moveTo(x, y) { cover.push([x, y]); },
     lineTo(x, y) { cover.push([x, y]); },
     quadraticCurveTo(cx, cy, x, y) { cover.push([cx, cy], [x, y]); },
@@ -63,6 +64,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42 } = {})
   return {
     nodes, frames, document, window,
     cover() { return cover; },
+    opacities() { return opacities; },
     pathCount() { return pathCount; },
     inject() { runInContext(code, world); },
     execute(fn, args = []) { return runInContext(`(${fn.toString()})(...${JSON.stringify(args)})`, world); },

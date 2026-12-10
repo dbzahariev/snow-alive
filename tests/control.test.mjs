@@ -54,7 +54,7 @@ test('default 20, storage preference, actual per-tab state, live count without r
     assert.equal(response.state.count, count);
     assert.equal(response.state.enabled, true);
     assert.equal(page.nodes.get('snowtab-canvas'), canvas);
-    assert.equal(page.tick(10000).length, count);
+    assert.equal(page.tick(10000).length, 20, 'a target update must not add or remove particles instantly');
     assert.deepEqual(page.cover(), cover, 'changing count must preserve accumulated snow');
     assert.equal(page.frames.size, 1); assert.equal(page.listenerCount(), 2);
   }
@@ -79,7 +79,8 @@ test('ordered rapid updates, re-injection, missing Canvas, validation and protec
   page.inject(); page.inject();
   assert.equal(page.nodes.size, 1); assert.equal(page.frames.size, 1);
   await Promise.all([10, 150, 40, 100].map(count => app.send({ type: 'snowtab:update', tabId: 1, count })));
-  assert.equal(page.tick(0).length, 100); assert.equal(app.storage.particleCount, 100);
+  assert.equal(page.tick(0).length, 20);
+  assert.equal(page.state().count, 100); assert.equal(app.storage.particleCount, 100);
   assert.equal(await app.send({ type: 'snowtab:update', tabId: 1, count: 25 }), undefined);
   assert.equal(app.storage.particleCount, 100);
   page.nodes.get('snowtab-canvas').remove();

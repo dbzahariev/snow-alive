@@ -17,7 +17,7 @@ import type { SnowController, SnowState } from './contracts';
 
   function getState(): SnowState {
     if (engine && !canvas?.isConnected) stop();
-    return { enabled: !!engine, count: engine?.getParticleCount() ?? count };
+    return { enabled: !!engine, count: engine?.getTargetParticleCount() ?? count };
   }
 
   state.snowTab = {

@@ -13,7 +13,7 @@
 export interface SnowEngine {
   stop(): void;
   setParticleCount(count: number): void;
-  getParticleCount(): number;
+  getTargetParticleCount(): number;
 }
 
 export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | undefined {
@@ -78,7 +78,7 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
       ctx.fill(settledCover);
     } else ctx.fill();
   }
-  function createFlake(): Snowflake {
+  function createFlake(fromTop = false): Snowflake {
     const flake = {
       x: Math.random() * width,
       y: Math.random() * height,
@@ -90,18 +90,24 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
       swayPhase: Math.random() * Math.PI * 2,
       swayOffset: 0,
     };
+    if (fromTop) flake.y = -flake.radius;
     flake.swayOffset = Math.sin(elapsed * flake.swayFrequency + flake.swayPhase);
     return flake;
   }
   function normalizeCount(value: number): number {
     return Number.isFinite(value) ? Math.max(10, Math.min(150, Math.round(value / 10) * 10)) : 20;
   }
-  const flakes = Array.from({ length: normalizeCount(count) }, createFlake);
+  let targetCount = normalizeCount(count);
+  let spawnElapsed = 0;
+  const spawnInterval = 0.1; // At most ten extra flakes per animation second.
+  const flakes = Array.from({ length: targetCount }, () => createFlake());
 
   function setParticleCount(value: number): void {
     const nextCount = normalizeCount(value);
-    if (nextCount < flakes.length) flakes.length = nextCount;
-    while (flakes.length < nextCount) flakes.push(createFlake());
+    if (nextCount !== targetCount) {
+      targetCount = nextCount;
+      spawnElapsed = 0;
+    }
   }
 
   // Irregularly spaced peaks and valleys define a stable, non-repeating silhouette.
@@ -149,6 +155,20 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
     }
   }
 
+  function surfaceDepth(x: number): number {
+    const position = Math.max(0, Math.min(1, x / (width || 1))) * (snow.length - 1);
+    const left = Math.floor(position);
+    const right = Math.min(left + 1, snow.length - 1);
+    return snow[left].depth + (snow[right].depth - snow[left].depth) * (position - left);
+  }
+
+  function drawFlake(flake: Snowflake): void {
+    ctx.beginPath();
+    ctx.globalAlpha = flake.opacity;
+    ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   function animate(time: number): void {
     const seconds = previousTime === undefined ? 0 : Math.min((time - previousTime) / 1000, 0.1);
     previousTime = time;
@@ -163,7 +183,11 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
     windCosFast = nextWindCosFast;
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#fff';
-    for (const flake of flakes) {
+    let activeCount = flakes.length;
+    let write = 0;
+    // Compact survivors in place, keeping their identity, order and motion.
+    for (let read = 0; read < flakes.length; read++) {
+      const flake = flakes[read];
       // Difference of offsets gives smooth sway without frame-rate-dependent drift.
       const swayOffset = Math.sin(elapsed * flake.swayFrequency + flake.swayPhase);
       flake.x += windDrift + flake.swayAmplitude * (swayOffset - flake.swayOffset);
@@ -173,15 +197,31 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
         flake.x = ((flake.x + flake.radius) % span + span) % span - flake.radius;
       }
       flake.y += flake.speed * seconds;
-      if (flake.y - flake.radius > height) {
+      // Only flakes near the bottom need a surface-profile lookup.
+      if (flake.y + flake.radius >= height - maxDepth &&
+          flake.y + flake.radius >= height - surfaceDepth(flake.x)) {
         deposit(Math.max(0, Math.min(width, flake.x)), flake.radius);
+        if (activeCount > targetCount) {
+          activeCount--;
+          continue;
+        }
         flake.y = -flake.radius;
         flake.x = Math.random() * width;
       }
-      ctx.beginPath();
-      ctx.globalAlpha = flake.opacity;
-      ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
-      ctx.fill();
+      flakes[write++] = flake;
+      drawFlake(flake);
+    }
+    flakes.length = write;
+    if (flakes.length < targetCount) {
+      spawnElapsed += seconds;
+      while (spawnElapsed + 1e-9 >= spawnInterval && flakes.length < targetCount) {
+        const flake = createFlake(true);
+        flakes.push(flake);
+        drawFlake(flake);
+        spawnElapsed = Math.max(0, spawnElapsed - spawnInterval);
+      }
+    } else {
+      spawnElapsed = 0;
     }
     ctx.globalAlpha = 1;
     drawCover(seconds);
@@ -202,11 +242,12 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
 
   return {
     setParticleCount,
-    getParticleCount: () => flakes.length,
+    getTargetParticleCount: () => targetCount,
     stop() {
       if (frameId !== undefined) cancelAnimationFrame(frameId);
       frameId = undefined;
       previousTime = undefined;
+      spawnElapsed = 0;
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', updateVisibility);
       flakes.length = 0;
