@@ -4,7 +4,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const code = readFileSync(new URL('../../dist/content.js', import.meta.url), 'utf8');
 
-export function tab({ hidden = false, contextAvailable = true, seed = 42, buttons = [], videos = [] } = {}) {
+export function tab({ hidden = false, contextAvailable = true, seed = 42, buttons = [], videos = [], layoutShifts = false } = {}) {
   const math = Object.create(Math);
   math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
   const frames = new Map();
@@ -25,6 +25,12 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   const timers = new Map();
   let timerId = 0;
   const mutations = [], resizes = [];
+  const shifts = [];
+  class PerformanceObserver {
+    constructor(callback) { this.callback = callback; shifts.push(this); }
+    observe() { this.connected = true; }
+    disconnect() { this.connected = false; }
+  }
   const storageListeners = new Set();
   class MutationObserver {
     constructor(callback) { this.callback = callback; this.connected = false; mutations.push(this); }
@@ -95,7 +101,8 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   };
   const window = { ...target('window'), innerWidth: 1000, innerHeight: 800, devicePixelRatio: 2 };
   const world = createContext({
-    document, window, Math: math, Path2D, MutationObserver, ResizeObserver,
+    document, window, Math: math, Path2D, MutationObserver, ResizeObserver, Node: { TEXT_NODE: 3 },
+    ...(layoutShifts ? { PerformanceObserver } : {}),
     URL,
     chrome: { storage: { onChanged: { addListener: fn => storageListeners.add(fn), removeListener: fn => storageListeners.delete(fn) } } },
     getComputedStyle: element => element.computed,
@@ -118,9 +125,10 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     recordRectRead() { rectReads++; },
     pendingLayout() { return timers.size; },
     observers() { return { mutations, resizes }; },
+    shiftLayout() { for (const observer of shifts) if (observer.connected) observer.callback(); },
     settings(values) { const changes = Object.fromEntries(Object.entries(values).map(([key, newValue]) => [key, { newValue }])); for (const fn of storageListeners) fn(changes, 'local'); },
     storageListenerCount() { return storageListeners.size; },
-    mutate(target = document.documentElement) { for (const observer of mutations) if (observer.connected) observer.callback([{ target }]); },
+    mutate(target = document.documentElement, records = [{ target }]) { for (const observer of mutations) if (observer.connected) observer.callback(records); },
     flushLayout() { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } },
     inject() { runInContext(code, world); },
     execute(fn, args = []) { return runInContext(`(${fn.toString()})(...${JSON.stringify(args)})`, world); },

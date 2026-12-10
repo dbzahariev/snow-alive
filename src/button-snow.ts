@@ -26,6 +26,7 @@ interface Surface {
 }
 
 const selector = 'button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],a[href],summary';
+const playerSelector = '#movie_player,.html5-video-player,.video-js,.plyr,.jwplayer,[data-player]';
 const sampleCount = 33;
 const maxSurfaces = 200;
 
@@ -90,7 +91,23 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
         ['class', 'style'].includes(record.attributeName ?? '') && history.has(record.target as HTMLElement))) {
       for (const record of relevant) checks.add(record.target as HTMLElement);
       scheduleCheck();
-    } else invalidate(video);
+    } else {
+      for (const record of relevant) {
+        const target = record.target as Element;
+        // Player progress, time and hover graphics change during playback. They
+        // do not change button outlines. Keep generic page/overlay invalidation
+        // outside players, and structural/visibility changes inside them.
+        const paintOnly = target.closest?.(playerSelector) &&
+          ((record.type === 'attributes' && ['class', 'style'].includes(record.attributeName ?? '')) ||
+           (record.type === 'childList' && [...record.addedNodes, ...record.removedNodes]
+             .every(node => node.nodeType === Node.TEXT_NODE)));
+        if (!paintOnly) { invalidate(false); return; }
+        for (const element of candidates) {
+          if (element === target || target.contains(element)) checks.add(element);
+        }
+      }
+      if (checks.size) scheduleCheck();
+    }
   });
   const sizes = new ResizeObserver(() => {
     if (video) invalidate(true);
@@ -108,7 +125,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     // Use the player as identity: YouTube can hide/replace its VIDEO during ads
     // and SPA navigation while the same player and controls remain visible.
     candidates = video ? [...new Set(allCandidates.filter(isVideoSurface).map(element =>
-      (element.closest?.('#movie_player,.html5-video-player,.video-js,.plyr,.jwplayer,[data-player]') as HTMLElement | null) ?? element))] : allCandidates;
+      (element.closest?.(playerSelector) as HTMLElement | null) ?? element))] : allCandidates;
     if (video) {
       const live = new Set<Document>();
       for (const element of allCandidates) {
@@ -144,7 +161,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
         if (!transform.is2D || Math.abs(transform.b) > 0.001 || Math.abs(transform.c) > 0.001 ||
             transform.a <= 0 || transform.d <= 0) continue;
       }
-      const boxElement = video ? (element.closest?.('#movie_player,.html5-video-player,.video-js,.plyr,.jwplayer,[data-player]') as HTMLElement | null) ?? element : element;
+      const boxElement = video ? (element.closest?.(playerSelector) as HTMLElement | null) ?? element : element;
       const rect = boxElement.getBoundingClientRect();
       if (rect.width < 8 || rect.height < 8 || (!video && rect.height > 200) || rect.top >= viewportHeight ||
           rect.bottom <= 0 || rect.right <= 0 || rect.left >= viewportWidth) continue;
@@ -243,6 +260,15 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
       }
       const rect = (surface?.boxElement ?? element).getBoundingClientRect();
       const style = getComputedStyle(element);
+      if (!video && !surface) {
+        // Missing surfaces can be hidden/offscreen or plain inline links. They
+        // must not force a full hit-test pass on every player class change.
+        if (rect.width < 8 || rect.height < 8 || rect.height > 200 || rect.top >= window.innerHeight ||
+            rect.bottom <= 0 || rect.right <= 0 || rect.left >= window.innerWidth) continue;
+        if (element.matches('a[href]') && element.getAttribute('role') !== 'button' &&
+            (style.display === 'inline' ||
+             (style.backgroundColor === 'rgba(0, 0, 0, 0)' && parseFloat(style.borderTopWidth) === 0))) continue;
+      }
       const corners = [style.borderTopLeftRadius, style.borderTopRightRadius,
         style.borderBottomRightRadius, style.borderBottomLeftRadius].join('|');
       changed ||= !surface || Math.abs(rect.left - surface.left) > 0.5 || Math.abs(rect.right - surface.right) > 0.5 ||
@@ -289,9 +315,13 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
   const spatial = () => invalidate(true);
   const layout = () => invalidate(video);
   let shifts: PerformanceObserver | undefined;
-  if (video && typeof PerformanceObserver !== 'undefined') {
+  if (typeof PerformanceObserver !== 'undefined') {
     try {
-      shifts = new PerformanceObserver(() => { for (const element of candidates) checks.add(element); checkGeometry(); });
+      shifts = new PerformanceObserver(() => {
+        for (const element of candidates) checks.add(element);
+        if (video) checkGeometry();
+        else scheduleCheck();
+      });
       shifts.observe({ type: 'layout-shift' });
     } catch { shifts?.disconnect(); shifts = undefined; }
   }

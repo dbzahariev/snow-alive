@@ -1,0 +1,176 @@
+{
+  "date": "2026-12-10",
+  "chrome": "159.0.8154.58",
+  "baselineCommit": "58e218e",
+  "method": "Real YouTube, isolated-world counters, 150 particles, both snow options on, 16 pointer moves at 500 ms; unequal elapsed durations; separate from external user traces.",
+  "before": {
+    "durationMs": 21012.649100000002,
+    "media": {
+      "time": 34.388559,
+      "paused": false,
+      "ready": 4
+    },
+    "metrics": {
+      "TaskDuration": 11.655901,
+      "ScriptDuration": 8.793069,
+      "LayoutDuration": 0.025876,
+      "RecalcStyleDuration": 0.024784999999999998,
+      "LayoutCount": 46,
+      "RecalcStyleCount": 63
+    },
+    "snowtabCounters": {
+      "queries": {
+        "button,[role=\"button\"],input[type=\"button\"],input[type=\"submit\"],input[type=\"reset\"],a[href],summary": 33
+      },
+      "rects": 1767,
+      "styles": 13905,
+      "hits": 20427,
+      "clears": 627,
+      "clips": 16154,
+      "writes": {},
+      "resize": [
+        1
+      ],
+      "raf": 1550,
+      "maxPending": 1,
+      "pending": 1,
+      "hidden": false
+    },
+    "trace": {
+      "PrePaint": {
+        "count": 22025,
+        "ms": 223.718999999946,
+        "long": 0
+      },
+      "HitTest": {
+        "count": 20625,
+        "ms": 7404.738000000039,
+        "long": 0
+      },
+      "Layerize": {
+        "count": 1545,
+        "ms": 100.25800000000001,
+        "long": 0
+      },
+      "Paint": {
+        "count": 59,
+        "ms": 12.532,
+        "long": 0
+      },
+      "UpdateLayoutTree": {
+        "count": 58,
+        "ms": 17.554000000000006,
+        "long": 0
+      },
+      "Layout": {
+        "count": 46,
+        "ms": 25.13,
+        "long": 0
+      },
+      "FireAnimationFrame": {
+        "count": 1552,
+        "ms": 561.5010000000007,
+        "long": 0
+      },
+      "FunctionCall": {
+        "count": 3378,
+        "ms": 9059.591999999997,
+        "long": 33
+      },
+      "ThreadControllerImpl::RunTask": {
+        "count": 8540,
+        "ms": 11664.457000000022,
+        "long": 33
+      }
+    }
+  },
+  "after": {
+    "durationMs": 8482.806400000001,
+    "media": {
+      "time": 11.297195,
+      "paused": false,
+      "ready": 4
+    },
+    "metrics": {
+      "TaskDuration": 2.427689,
+      "ScriptDuration": 0.512485,
+      "LayoutDuration": 0.027815,
+      "RecalcStyleDuration": 0.010127,
+      "LayoutCount": 43,
+      "RecalcStyleCount": 43
+    },
+    "snowtabCounters": {
+      "queries": {},
+      "rects": 66,
+      "styles": 66,
+      "hits": 0,
+      "clears": 377,
+      "clips": 16978,
+      "writes": {},
+      "resize": [],
+      "raf": 963,
+      "maxPending": 1,
+      "pending": 1,
+      "hidden": false
+    },
+    "trace": {
+      "PrePaint": {
+        "count": 1006,
+        "ms": 57.1540000000002,
+        "long": 0
+      },
+      "HitTest": {
+        "count": 135,
+        "ms": 69.20899999999999,
+        "long": 0
+      },
+      "Layerize": {
+        "count": 957,
+        "ms": 100.76100000000037,
+        "long": 0
+      },
+      "Paint": {
+        "count": 41,
+        "ms": 8.335999999999999,
+        "long": 0
+      },
+      "UpdateLayoutTree": {
+        "count": 42,
+        "ms": 9.873,
+        "long": 0
+      },
+      "Layout": {
+        "count": 42,
+        "ms": 26.23100000000001,
+        "long": 0
+      },
+      "FireAnimationFrame": {
+        "count": 959,
+        "ms": 383.9759999999993,
+        "long": 0
+      },
+      "FunctionCall": {
+        "count": 2070,
+        "ms": 580.9820000000008,
+        "long": 0
+      },
+      "ThreadControllerImpl::RunTask": {
+        "count": 5284,
+        "ms": 2283.5049999999937,
+        "long": 0
+      }
+    }
+  },
+  "protection": {
+    "pixels": 0,
+    "state": {
+      "enabled": true,
+      "count": 150,
+      "buttonSnow": true,
+      "videoProtection": true,
+      "fullscreenSnow": false
+    },
+    "canvases": 1,
+    "visibility": "visible"
+  }
+}

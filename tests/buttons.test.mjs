@@ -165,3 +165,76 @@ test('hover/focus style changes keep snow visible and avoid full DOM scans or hi
   ctx.clearRect(); snow.draw(ctx, 0);
   assert.ok(page.paths().at(-1).some(([, y]) => y < 119), 'radius changes must retain accumulated depth');
 });
+
+test('player progress and time mutations do not rescan or hit-test button drifts', () => {
+  const control = button();
+  const plainLink = button({ tag: 'a', top: 200 }); plainLink.computed.display = 'inline';
+  const { page, snow, ctx } = setup([control, plainLink]);
+  for (let i = 0; i < 10; i++) { snow.land(0, 120, 180, 3); snow.draw(ctx, 0.1); }
+  const drift = page.paths().at(-1);
+  const reads = page.domReads();
+  const player = { contains: element => element === control || element === plainLink };
+  player.closest = () => player;
+  const progress = { closest: () => player, contains: () => false };
+  const text = { nodeType: 3 };
+  for (let i = 0; i < 60; i++) {
+    page.mutate(progress, [
+      { type: 'attributes', attributeName: 'style', target: progress },
+      { type: 'attributes', attributeName: 'class', target: progress },
+      { type: 'childList', target: progress, addedNodes: [text], removedNodes: [text] },
+    ]);
+    page.flushLayout();
+    snow.draw(ctx, 0);
+  }
+  assert.deepEqual(page.domReads(), reads, 'paint-only player updates must perform no geometry work');
+  assert.deepEqual(page.paths().at(-1), drift);
+  assert.equal(page.pendingLayout(), 0);
+  // A mode class change checks cached outlines without rescanning plain links.
+  page.mutate(player, [{ type: 'attributes', attributeName: 'class', target: player }]);
+  page.flushLayout(); page.flushLayout();
+  assert.equal(page.domReads().queries, reads.queries);
+  // A real position change still refreshes the cap and retains accumulated snow.
+  control.rect.top += 40;
+  page.mutate(player, [{ type: 'attributes', attributeName: 'style', target: player }]);
+  page.flushLayout(); page.flushLayout(); ctx.clearRect(); snow.draw(ctx, 0);
+  assert.equal(page.domReads().queries, reads.queries + 1);
+  page.paths().at(-1).forEach(([x, y], i) => { assert.equal(x, drift[i][0]); assert.ok(Math.abs(y - drift[i][1] - 40) < 1e-8); });
+  snow.stop(); assert.equal(page.listenerCount(), 0); assert.equal(page.pendingLayout(), 0);
+});
+
+test('player structural changes and page overlays still invalidate button exposure', () => {
+  const { page, snow, ctx, buttons } = setup();
+  const player = { contains: element => buttons.includes(element) }; player.closest = () => player;
+  const added = button({ left: 400 }); added.nodeType = 1; buttons.push(added);
+  page.mutate(player, [{ type: 'childList', target: player, addedNodes: [added], removedNodes: [] }]);
+  page.flushLayout();
+  assert.equal(snow.land(0, 120, 480, 3), true, 'new player controls must still be discovered');
+  snow.draw(ctx, 0.1);
+  const reads = page.domReads().queries;
+  const overlay = { closest: () => null };
+  page.document.elementFromPoint = () => overlay;
+  page.mutate(overlay, [{ type: 'attributes', attributeName: 'style', target: overlay }]);
+  page.flushLayout(); ctx.clearRect(); snow.draw(ctx, 0);
+  assert.equal(page.domReads().queries, reads + 1);
+  assert.equal(page.paths().length, 0, 'page overlays must still occlude button snow');
+  snow.stop();
+});
+
+test('real layout shifts still move player button drifts when text or siblings change', () => {
+  const control = button();
+  const page = tab({ buttons: [control], layoutShifts: true });
+  const snow = page.evaluate(`(() => { ${moduleCode}; return createButtonSnow(document.createElement('canvas')); })()`);
+  snow.land(0, 120, 180, 3); snow.draw(page.drawingContext, 0.1);
+  const original = page.paths().at(-1);
+  const reads = page.domReads().queries;
+  page.shiftLayout(); page.shiftLayout(); page.flushLayout();
+  assert.equal(page.domReads().queries, reads, 'unchanged outlines do not rebuild caps');
+  control.rect.top += 20;
+  page.shiftLayout(); page.shiftLayout();
+  assert.equal(page.pendingLayout(), 1, 'layout checks must coalesce');
+  page.flushLayout(); page.flushLayout(); page.drawingContext.clearRect(); snow.draw(page.drawingContext, 0);
+  assert.equal(page.domReads().queries, reads + 1);
+  page.paths().at(-1).forEach(([x, y], i) => { assert.equal(x, original[i][0]); assert.ok(Math.abs(y - original[i][1] - 20) < 1e-8); });
+  snow.stop(); page.shiftLayout();
+  assert.equal(page.pendingLayout(), 0); assert.equal(page.listenerCount(), 0);
+});
