@@ -14,9 +14,14 @@ function tab({ hidden = false, contextAvailable = true } = {}) {
   const events = new Map();
   let nextFrame = 0;
   let arcs = [];
+  let cover = [];
   const context = {
-    setTransform() {}, clearRect() { arcs = []; }, beginPath() {}, fill() {},
+    setTransform() {}, clearRect() { arcs = []; cover = []; }, beginPath() {}, fill() {},
     arc(...args) { arcs.push(args); },
+    moveTo(x, y) { cover.push([x, y]); },
+    lineTo(x, y) { cover.push([x, y]); },
+    quadraticCurveTo(cx, cy, x, y) { cover.push([cx, cy], [x, y]); },
+    closePath() {},
   };
   function target(name) {
     return {
@@ -48,6 +53,7 @@ function tab({ hidden = false, contextAvailable = true } = {}) {
   });
   return {
     nodes, frames, document, window,
+    cover() { return cover; },
     click() { runInContext(code, world); },
     emit(key) { for (const fn of events.get(key) ?? []) fn(); },
     listenerCount() { return [...events.values()].reduce((sum, set) => sum + set.size, 0); },
@@ -187,4 +193,45 @@ test('unavailable Canvas context leaves no resources', () => {
   assert.equal(t.nodes.size, 0);
   assert.equal(t.frames.size, 0);
   assert.equal(t.listenerCount(), 0);
+});
+
+test('cover grows smoothly and unevenly, stays capped, pauses, resizes and resets', () => {
+  const t = tab(); t.click();
+  t.window.innerWidth = 240; t.window.innerHeight = 120;
+  t.emit('window:resize');
+  t.tick(0);
+  const depths = () => t.cover().map(([, y]) => t.window.innerHeight - y);
+  assert.ok(depths().every(depth => depth === 0));
+  let previous = depths();
+  for (let frame = 1; frame <= 100; frame++) {
+    t.tick(frame * 100);
+    const current = depths();
+    current.forEach((depth, i) => {
+      assert.ok(depth >= previous[i] - 1e-10);
+      assert.ok(depth - previous[i] < 2, 'cover must grow gradually');
+      assert.ok(depth >= 0 && depth <= 30);
+    });
+    previous = current;
+  }
+  const surface = previous.filter(depth => depth > 0);
+  assert.ok(surface.length > 0, 'bottom arrivals must deposit snow');
+  assert.ok(Math.max(...surface) - Math.min(...surface) > 0.1, 'cover must be uneven');
+  t.document.hidden = true; t.emit('document:visibilitychange');
+  assert.equal(t.frames.size, 0);
+  t.document.hidden = false; t.emit('document:visibilitychange');
+  t.tick(100000);
+  assert.deepEqual(depths(), previous, 'hidden time must not advance accumulation');
+  t.window.innerWidth = 480; t.window.innerHeight = 300; t.window.scrollY = 5000;
+  t.emit('window:resize'); t.tick(100000);
+  depths().forEach((depth, i) => assert.ok(Math.abs(depth - previous[i]) < 1e-10));
+  assert.equal(t.cover().at(-1)[1], 300, 'cover remains anchored to viewport bottom');
+  for (let frame = 1; frame <= 3000; frame++) {
+    t.tick(100000 + frame * 100);
+    assert.ok(depths().every(depth => depth >= 0 && depth <= 30));
+  }
+  assert.ok(Math.max(...depths()) > 29, 'long accumulation approaches the cap');
+  t.click();
+  assert.equal(t.nodes.size, 0); assert.equal(t.listenerCount(), 0);
+  t.click(); t.tick(500000);
+  assert.ok(depths().every(depth => depth === 0), 'restarting clears accumulated snow');
 });

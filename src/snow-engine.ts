@@ -21,6 +21,40 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
   let frameId: number | undefined;
   let previousTime: number | undefined;
   let elapsed = 0;
+  const maxDepth = 30; // CSS pixels, independent of devicePixelRatio.
+  // Normalized horizontal samples keep the cover anchored through viewport resizing.
+  const snow = Array.from({ length: 129 }, () => ({ depth: 0, target: 0 }));
+
+  function deposit(x: number, radius: number): void {
+    const spread = 24 + radius * 8;
+    for (let i = 0; i < snow.length; i++) {
+      const distance = (i / (snow.length - 1) * width - x) / spread;
+      const amount = (0.25 + radius * 0.15) * Math.exp(-distance * distance / 2);
+      const sample = snow[i];
+      // Approach the cap smoothly rather than clipping the tops of the mounds.
+      sample.target += amount * (1 - sample.target / maxDepth);
+    }
+  }
+
+  function drawCover(seconds: number): void {
+    const blend = 1 - Math.exp(-seconds * 3);
+    for (const sample of snow) sample.depth += (sample.target - sample.depth) * blend;
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    ctx.lineTo(0, height - snow[0].depth);
+    for (let i = 1; i < snow.length; i++) {
+      const x = i / (snow.length - 1) * width;
+      const previousX = (i - 1) / (snow.length - 1) * width;
+      // Midpoint quadratic segments join smoothly and stay inside the depth cap.
+      ctx.quadraticCurveTo(previousX, height - snow[i - 1].depth,
+        (previousX + x) / 2, height - (snow[i - 1].depth + snow[i].depth) / 2);
+    }
+    ctx.lineTo(width, height - snow[snow.length - 1].depth);
+    ctx.lineTo(width, height);
+    ctx.closePath();
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+  }
   const flakes: Snowflake[] = Array.from({ length: 150 }, () => ({
     x: Math.random() * width,
     y: Math.random() * height,
@@ -72,6 +106,7 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
       }
       flake.y += flake.speed * seconds;
       if (flake.y - flake.radius > height) {
+        deposit(Math.max(0, Math.min(width, flake.x)), flake.radius);
         flake.y = -flake.radius;
         flake.x = Math.random() * width;
       }
@@ -80,6 +115,7 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
       ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
       ctx.fill();
     }
+    drawCover(seconds);
     frameId = requestAnimationFrame(animate);
   }
 
@@ -102,6 +138,7 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
     window.removeEventListener('resize', resize);
     document.removeEventListener('visibilitychange', updateVisibility);
     flakes.length = 0;
+    snow.length = 0;
     canvas.remove();
     canvas.width = 0;
     canvas.height = 0;
