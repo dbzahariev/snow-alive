@@ -1,0 +1,623 @@
+{
+  "baseCommit": "46ef288",
+  "version": "0.0.10",
+  "method": "Headed Chrome, hardware GPU, unmodified site served verbatim on localhost; production content bundle injected into isolated world; idle storage listener shim. 30 seconds per case. No CPU sampling during acceptance.",
+  "environment": {
+    "gpu": {
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.101.6790)",
+      "features": {
+        "2d_canvas": "enabled",
+        "direct_rendering_display_compositor": "disabled_off_ok",
+        "gpu_compositing": "enabled",
+        "multiple_raster_threads": "enabled_on",
+        "opengl": "enabled_on",
+        "rasterization": "enabled",
+        "skia_graphite": "disabled_off",
+        "trees_in_viz": "disabled_off",
+        "video_decode": "enabled",
+        "video_encode": "enabled",
+        "webgl": "enabled",
+        "webgpu": "enabled",
+        "webnn": "disabled_off"
+      }
+    },
+    "version": {
+      "protocolVersion": "1.3",
+      "product": "Chrome/159.0.8154.58",
+      "revision": "@dddaafb376caed960222ec039fe068737c3bb2db",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "jsVersion": "15.9.128.52"
+    },
+    "siteHash": "480ffa36e3b1ccfcdf3695da681d627095bf8fbc0960a49666898a7a029a93df",
+    "bundleHash": "a0b086662553c277adcf4fbd1b432b581356a6d8fc1a52a078776cf339bf0618",
+    "url": "http://127.0.0.1:14089/"
+  },
+  "initialEnvironment": {
+    "gpu": {
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.101.6790)",
+      "features": {
+        "2d_canvas": "enabled",
+        "direct_rendering_display_compositor": "disabled_off_ok",
+        "gpu_compositing": "enabled",
+        "multiple_raster_threads": "enabled_on",
+        "opengl": "enabled_on",
+        "rasterization": "enabled",
+        "skia_graphite": "disabled_off",
+        "trees_in_viz": "disabled_off",
+        "video_decode": "enabled",
+        "video_encode": "enabled",
+        "webgl": "enabled",
+        "webgpu": "enabled",
+        "webnn": "disabled_off"
+      }
+    },
+    "version": {
+      "protocolVersion": "1.3",
+      "product": "Chrome/159.0.8154.58",
+      "revision": "@dddaafb376caed960222ec039fe068737c3bb2db",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "jsVersion": "15.9.128.52"
+    },
+    "siteHash": "480ffa36e3b1ccfcdf3695da681d627095bf8fbc0960a49666898a7a029a93df",
+    "bundleHash": "73c25b198c244eecd38c26b2cb7e954ea2e136a13a0a66f51eb505580daed014",
+    "url": "http://127.0.0.1:11376/"
+  },
+  "baselineEnvironment": {
+    "gpu": {
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.101.6790)",
+      "features": {
+        "2d_canvas": "enabled",
+        "direct_rendering_display_compositor": "disabled_off_ok",
+        "gpu_compositing": "enabled",
+        "multiple_raster_threads": "enabled_on",
+        "opengl": "enabled_on",
+        "rasterization": "enabled",
+        "skia_graphite": "disabled_off",
+        "trees_in_viz": "disabled_off",
+        "video_decode": "enabled",
+        "video_encode": "enabled",
+        "webgl": "enabled",
+        "webgpu": "enabled",
+        "webnn": "disabled_off"
+      }
+    },
+    "version": {
+      "protocolVersion": "1.3",
+      "product": "Chrome/159.0.8154.58",
+      "revision": "@dddaafb376caed960222ec039fe068737c3bb2db",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "jsVersion": "15.9.128.52"
+    },
+    "siteHash": "480ffa36e3b1ccfcdf3695da681d627095bf8fbc0960a49666898a7a029a93df",
+    "bundleHash": "7d9894f69cbf49e1525b562a6842395bbcdc536a183fabeb5d8d3d1219b55313",
+    "url": "http://127.0.0.1:13303/"
+  },
+  "comparisons": [
+    {
+      "scenario": "button",
+      "rate": 20,
+      "baseline": {
+        "scenario": "button",
+        "rate": 20,
+        "elapsedSeconds": 30,
+        "added": 599,
+        "fps": 144,
+        "p95ms": 7.1,
+        "maxGapMs": 13.8,
+        "longTasks": 0,
+        "frameSamples": 4319,
+        "visibility": "visible",
+        "enabled": false,
+        "state": null,
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 3.035016,
+          "ScriptDuration": 0.160247,
+          "LayoutDuration": 0.49199399999999993,
+          "RecalcStyleDuration": 0.045526000000000004,
+          "LayoutCount": 600,
+          "RecalcStyleCount": 600,
+          "JSHeapUsedSize": 482220
+        }
+      },
+      "before": {
+        "scenario": "button",
+        "rate": 20,
+        "elapsedSeconds": 30,
+        "added": 599,
+        "fps": 122.2,
+        "p95ms": 13.9,
+        "maxGapMs": 27.8,
+        "longTasks": 0,
+        "frameSamples": 3668,
+        "visibility": "visible",
+        "enabled": true,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": true,
+          "videoProtection": true,
+          "fullscreenSnow": true
+        },
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 16.639408,
+          "ScriptDuration": 12.956484,
+          "LayoutDuration": 0.789679,
+          "RecalcStyleDuration": 0.062508,
+          "LayoutCount": 595,
+          "RecalcStyleCount": 595,
+          "JSHeapUsedSize": 3604984
+        }
+      },
+      "after": {
+        "scenario": "button",
+        "rate": 20,
+        "elapsedSeconds": 30,
+        "added": 599,
+        "fps": 140.8,
+        "p95ms": 7.1,
+        "maxGapMs": 27.7,
+        "longTasks": 0,
+        "frameSamples": 4225,
+        "visibility": "visible",
+        "enabled": true,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": true,
+          "videoProtection": true,
+          "fullscreenSnow": true
+        },
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 11.071853,
+          "ScriptDuration": 6.706405,
+          "LayoutDuration": 0.646019,
+          "RecalcStyleDuration": 0.048913000000000005,
+          "LayoutCount": 600,
+          "RecalcStyleCount": 600,
+          "JSHeapUsedSize": 10556948
+        },
+        "snow": {
+          "fps": 47.666666666666664,
+          "p95ms": 30.80000001192093,
+          "maxGapMs": 46.79999998211861,
+          "maxPending": 1,
+          "hiddenWrites": 0,
+          "canvasCount": 1
+        }
+      },
+      "fpsDropPercent": 2.222
+    },
+    {
+      "scenario": "video",
+      "rate": 2,
+      "baseline": {
+        "scenario": "video",
+        "rate": 2,
+        "elapsedSeconds": 30,
+        "added": 59,
+        "fps": 143.5,
+        "p95ms": 7.1,
+        "maxGapMs": 118,
+        "longTasks": 0,
+        "frameSamples": 4303,
+        "visibility": "visible",
+        "enabled": false,
+        "state": null,
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 1.577003,
+          "ScriptDuration": 0.15049,
+          "LayoutDuration": 0.061719,
+          "RecalcStyleDuration": 0.059812000000000004,
+          "LayoutCount": 121,
+          "RecalcStyleCount": 121,
+          "JSHeapUsedSize": -2691176
+        }
+      },
+      "before": {
+        "scenario": "video",
+        "rate": 2,
+        "elapsedSeconds": 30,
+        "added": 59,
+        "fps": 129.4,
+        "p95ms": 7.1,
+        "maxGapMs": 125,
+        "longTasks": 29,
+        "frameSamples": 3880,
+        "visibility": "visible",
+        "enabled": true,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": true,
+          "videoProtection": true,
+          "fullscreenSnow": true
+        },
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 5.902467,
+          "ScriptDuration": 3.777702,
+          "LayoutDuration": 0.069058,
+          "RecalcStyleDuration": 0.055945,
+          "LayoutCount": 120,
+          "RecalcStyleCount": 120,
+          "JSHeapUsedSize": -163076
+        }
+      },
+      "after": {
+        "scenario": "video",
+        "rate": 2,
+        "elapsedSeconds": 30,
+        "added": 59,
+        "fps": 142.1,
+        "p95ms": 7.1,
+        "maxGapMs": 131.9,
+        "longTasks": 0,
+        "frameSamples": 4263,
+        "visibility": "visible",
+        "enabled": true,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": true,
+          "videoProtection": true,
+          "fullscreenSnow": true
+        },
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 3.5015519999999998,
+          "ScriptDuration": 1.0493860000000002,
+          "LayoutDuration": 0.077487,
+          "RecalcStyleDuration": 0.06940800000000001,
+          "LayoutCount": 120,
+          "RecalcStyleCount": 120,
+          "JSHeapUsedSize": -6474044
+        },
+        "snow": {
+          "fps": 47.53333333333333,
+          "p95ms": 21.400000005960464,
+          "maxGapMs": 128.19999998807907,
+          "maxPending": 1,
+          "hiddenWrites": 0,
+          "canvasCount": 1
+        }
+      },
+      "fpsDropPercent": 0.976
+    },
+    {
+      "scenario": "comment",
+      "rate": 20,
+      "baseline": {
+        "scenario": "comment",
+        "rate": 20,
+        "elapsedSeconds": 30,
+        "added": 599,
+        "fps": 144,
+        "p95ms": 7.1,
+        "maxGapMs": 13.9,
+        "longTasks": 0,
+        "frameSamples": 4319,
+        "visibility": "visible",
+        "enabled": false,
+        "state": null,
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 2.707734,
+          "ScriptDuration": 0.157807,
+          "LayoutDuration": 0.494105,
+          "RecalcStyleDuration": 0.037538,
+          "LayoutCount": 601,
+          "RecalcStyleCount": 601,
+          "JSHeapUsedSize": -1838616
+        }
+      },
+      "before": {
+        "scenario": "comment",
+        "rate": 20,
+        "elapsedSeconds": 30,
+        "added": 599,
+        "fps": 143.9,
+        "p95ms": 7.1,
+        "maxGapMs": 13.9,
+        "longTasks": 0,
+        "frameSamples": 4316,
+        "visibility": "visible",
+        "enabled": true,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": true,
+          "videoProtection": true,
+          "fullscreenSnow": true
+        },
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 6.088241999999999,
+          "ScriptDuration": 1.963789,
+          "LayoutDuration": 0.794416,
+          "RecalcStyleDuration": 0.053633,
+          "LayoutCount": 600,
+          "RecalcStyleCount": 600,
+          "JSHeapUsedSize": 568112
+        }
+      },
+      "after": {
+        "scenario": "comment",
+        "rate": 20,
+        "elapsedSeconds": 30,
+        "added": 599,
+        "fps": 143.8,
+        "p95ms": 7.1,
+        "maxGapMs": 14,
+        "longTasks": 0,
+        "frameSamples": 4313,
+        "visibility": "visible",
+        "enabled": true,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": true,
+          "videoProtection": true,
+          "fullscreenSnow": true
+        },
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 5.154471,
+          "ScriptDuration": 1.1134089999999999,
+          "LayoutDuration": 0.776888,
+          "RecalcStyleDuration": 0.05159,
+          "LayoutCount": 600,
+          "RecalcStyleCount": 600,
+          "JSHeapUsedSize": -2981140
+        },
+        "snow": {
+          "fps": 47.96666666666667,
+          "p95ms": 22.299999982118607,
+          "maxGapMs": 27.80000001192093,
+          "maxPending": 1,
+          "hiddenWrites": 0,
+          "canvasCount": 1
+        }
+      },
+      "fpsDropPercent": 0.139
+    },
+    {
+      "scenario": "image",
+      "rate": 20,
+      "baseline": {
+        "scenario": "image",
+        "rate": 20,
+        "elapsedSeconds": 30,
+        "added": 599,
+        "fps": 144,
+        "p95ms": 7.1,
+        "maxGapMs": 14,
+        "longTasks": 0,
+        "frameSamples": 4319,
+        "visibility": "visible",
+        "enabled": false,
+        "state": null,
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 4.276649,
+          "ScriptDuration": 0.289244,
+          "LayoutDuration": 0.7580579999999999,
+          "RecalcStyleDuration": 0.07689599999999999,
+          "LayoutCount": 601,
+          "RecalcStyleCount": 601,
+          "JSHeapUsedSize": -3845896
+        }
+      },
+      "before": {
+        "scenario": "image",
+        "rate": 20,
+        "elapsedSeconds": 30,
+        "added": 599,
+        "fps": 143.9,
+        "p95ms": 7.1,
+        "maxGapMs": 14,
+        "longTasks": 0,
+        "frameSamples": 4316,
+        "visibility": "visible",
+        "enabled": true,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": true,
+          "videoProtection": true,
+          "fullscreenSnow": true
+        },
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 6.501657000000001,
+          "ScriptDuration": 2.077982,
+          "LayoutDuration": 0.736946,
+          "RecalcStyleDuration": 0.07145800000000001,
+          "LayoutCount": 600,
+          "RecalcStyleCount": 600,
+          "JSHeapUsedSize": 1054976
+        }
+      },
+      "after": {
+        "scenario": "image",
+        "rate": 20,
+        "elapsedSeconds": 30,
+        "added": 599,
+        "fps": 143.6,
+        "p95ms": 7.1,
+        "maxGapMs": 69.2,
+        "longTasks": 0,
+        "frameSamples": 4307,
+        "visibility": "visible",
+        "enabled": true,
+        "state": {
+          "enabled": true,
+          "count": 150,
+          "buttonSnow": true,
+          "videoProtection": true,
+          "fullscreenSnow": true
+        },
+        "viewport": {
+          "width": 1264,
+          "height": 705,
+          "dpr": 1
+        },
+        "metrics": {
+          "TaskDuration": 5.919023,
+          "ScriptDuration": 1.3104090000000002,
+          "LayoutDuration": 0.805844,
+          "RecalcStyleDuration": 0.077027,
+          "LayoutCount": 600,
+          "RecalcStyleCount": 600,
+          "JSHeapUsedSize": -3856476
+        },
+        "snow": {
+          "fps": 47.86666666666667,
+          "p95ms": 22.5,
+          "maxGapMs": 85.59999999403954,
+          "maxPending": 1,
+          "hiddenWrites": 0,
+          "canvasCount": 1
+        }
+      },
+      "fpsDropPercent": 0.278
+    }
+  ],
+  "diagnosticOperations": [
+    {
+      "scenario": "button",
+      "operations": {
+        "checkVisibility": {
+          "calls": 290881,
+          "ms": 1192.900000333786
+        },
+        "getComputedStyle": {
+          "calls": 317303,
+          "ms": 408.50000098347664
+        },
+        "getBoundingClientRect": {
+          "calls": 276450,
+          "ms": 743.4999998211861
+        },
+        "elementFromPoint": {
+          "calls": 464673,
+          "ms": 8726.49999755621
+        },
+        "clip": {
+          "calls": 15742,
+          "ms": 40.70000043511391
+        }
+      }
+    },
+    {
+      "scenario": "video",
+      "operations": {
+        "checkVisibility": {
+          "calls": 5151,
+          "ms": 89.10000011324883
+        },
+        "getComputedStyle": {
+          "calls": 7661,
+          "ms": 11.900000125169754
+        },
+        "getBoundingClientRect": {
+          "calls": 4853,
+          "ms": 14.799999922513962
+        },
+        "elementFromPoint": {
+          "calls": 23760,
+          "ms": 3121.6999996602535
+        },
+        "clip": {
+          "calls": 39820,
+          "ms": 93.89999970793724
+        }
+      }
+    }
+  ],
+  "indexDiagnostic": [
+    {
+      "scenario": "button",
+      "operations": {
+        "checkVisibility": {
+          "calls": 293970,
+          "ms": 1174.3000004589558
+        },
+        "getComputedStyle": {
+          "calls": 320446,
+          "ms": 400.60000029206276
+        },
+        "getBoundingClientRect": {
+          "calls": 893362,
+          "ms": 2220.8999992907047
+        },
+        "getClientRects": {
+          "calls": 316961,
+          "ms": 1100.2000008821487
+        },
+        "contains": {
+          "calls": 678983,
+          "ms": 353.00000071525574
+        },
+        "clip": {
+          "calls": 16128,
+          "ms": 39.89999985694885
+        }
+      }
+    }
+  ],
+  "validation": {
+    "automatedTestsPassed": 60,
+    "typecheck": true,
+    "productionBuild": true,
+    "extremeVideo20PerSecond": "not run",
+    "realSites": "manual validation by user remains"
+  }
+}

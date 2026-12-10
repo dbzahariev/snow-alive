@@ -328,3 +328,17 @@ test('new role/type/href eligibility still discovers controls outside existing s
     snow.stop();
   }
 });
+
+test('attributed layout shifts below a stationary header do not resample its button exposure', () => {
+  const control = button({ top: 20 });
+  const page = tab({ buttons: [control], layoutShifts: true });
+  const snow = page.evaluate(`(() => { ${moduleCode}; return createButtonSnow(document.createElement('canvas')); })()`);
+  let hits = 0;
+  const native = page.document.elementFromPoint;
+  page.document.elementFromPoint = (...args) => { hits++; return native(...args); };
+  page.shiftLayout([{left:0,right:1000,top:200,bottom:600}]); page.flushLayout();
+  assert.equal(hits, 0);
+  page.shiftLayout([{left:100,right:260,top:15,bottom:50}]); page.flushLayout();
+  assert.equal(hits, 33, 'an actual overlap still checks every contour sample');
+  snow.stop();
+});

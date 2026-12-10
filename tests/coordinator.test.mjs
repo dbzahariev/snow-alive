@@ -32,6 +32,21 @@ test('coordinator batches callbacks, completes all reads before commits, and dro
   control.second(); assert.equal(page.listenerCount(), 0); assert.equal(page.pendingLayout(), 0);
 });
 
+test('geometry consumers share one native rectangle read per batch and refresh on the next batch', () => {
+  const page = tab();
+  const control = page.evaluate(`(() => { ${surfaceCode};
+    let reads = 0;
+    const element = {getBoundingClientRect:()=>{reads++;return {left:reads}}};
+    const dom = createDomCoordinator(document.createElement('canvas'));
+    const values = [];
+    const consumer = {video:false,targets:()=>[],read:()=>{values.push(dom.rect(element).left);return ()=>{}}};
+    dom.subscribe(consumer); dom.subscribe({...consumer,video:true});
+    return {dom,values,reads:()=>reads}; })()`);
+  page.flushLayout(); assert.equal(control.reads(), 1); assert.deepEqual(Array.from(control.values), [1, 1]);
+  page.mutate(); page.flushLayout(); assert.equal(control.reads(), 2);
+  assert.deepEqual(Array.from(control.values), [1, 1, 2, 2]); control.dom.stop();
+});
+
 test('one shared observer set; disabled consumers unsubscribe and fullscreen alone does no DOM work', () => {
   const page = tab({ videos: [video()], layoutShifts: true }); page.click();
   assert.equal(page.observers().mutations.filter(observer => observer.connected).length, 1);

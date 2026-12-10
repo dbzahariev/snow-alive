@@ -118,7 +118,9 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
     for (const element of cache.keys()) if (!live.has(element)) cache.delete(element);
     for (const element of candidates) if (!cache.has(element)) affected.add(element);
     if (video) for (const element of sources) if (!before.has(element)) dependencies((element.closest?.(playerSelector) as HTMLElement | null) ?? element);
-    if (batch.all || initial) { for (const element of candidates) affected.add(element); if (!video) allExposure = true; }
+    if (batch.all || initial) for (const element of candidates) affected.add(element);
+    if (!video && (initial || batch.rescan || batch.exposureAll)) allExposure = true;
+    if (!video && batch.exposureAreas) exposureAreas.push(...batch.exposureAreas);
     for (const target of batch.resized) {
       if (target === document.documentElement) for (const element of candidates) affected.add(element);
       else dependencies(target);
@@ -190,11 +192,13 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
         continue;
       }
       cache.set(element, null);
-      if (!element.isConnected || element === canvas ||
-          !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
-        continue;
-      }
-      const style = getComputedStyle(element);
+      if (!element.isConnected || element === canvas) continue;
+      const boxElement = video ? (element.closest?.(playerSelector) as HTMLElement | null) ?? element : element;
+      const rect = coordinator.rect(boxElement);
+      if (rect.width < 8 || rect.height < 8 || (!video && rect.height > 200) || rect.top >= viewportHeight ||
+          rect.bottom <= 0 || rect.right <= 0 || rect.left >= viewportWidth) continue;
+      if (!element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      const style = coordinator.style(element);
       if (element.matches('a[href]') && element.getAttribute('role') !== 'button' &&
           (style.display === 'inline' ||
            (style.backgroundColor === 'rgba(0, 0, 0, 0)' && parseFloat(style.borderTopWidth) === 0))) continue;
@@ -204,24 +208,26 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
         if (!transform.is2D || Math.abs(transform.b) > 0.001 || Math.abs(transform.c) > 0.001 ||
             transform.a <= 0 || transform.d <= 0) continue;
       }
-      const boxElement = video ? (element.closest?.(playerSelector) as HTMLElement | null) ?? element : element;
-      const rect = boxElement.getBoundingClientRect();
-      if (rect.width < 8 || rect.height < 8 || (!video && rect.height > 200) || rect.top >= viewportHeight ||
-          rect.bottom <= 0 || rect.right <= 0 || rect.left >= viewportWidth) continue;
       let clipLeft = 0, clipRight = viewportWidth, clipTop = 0, clipBottom = viewportHeight;
+      const roundedVideo = video && [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius].some(radius => parseFloat(radius) > 0);
+      let exactExposure = roundedVideo || !!style.clipPath && style.clipPath !== 'none' || !!style.maskImage && style.maskImage !== 'none' || !!style.clip && style.clip !== 'auto';
       for (let parent = boxElement.parentElement; parent; parent = parent.parentElement) {
         // Root overflow (and BODY overflow propagated by a visible-overflow root)
         // clips to the viewport, NOT to their DOM rect. YouTube's BODY is 0px high.
         if (parent === document.documentElement) continue;
         if (parent === document.body) {
-          const root = getComputedStyle(document.documentElement);
+          const root = coordinator.style(document.documentElement);
           if (root.overflowX === 'visible' && root.overflowY === 'visible') continue;
         }
-        const parentStyle = getComputedStyle(parent);
+        const parentStyle = coordinator.style(parent);
+        exactExposure ||= !!parentStyle.clipPath && parentStyle.clipPath !== 'none' || !!parentStyle.maskImage && parentStyle.maskImage !== 'none';
+        exactExposure ||= !!parentStyle.transform && parentStyle.transform !== 'none' || !!parentStyle.clip && parentStyle.clip !== 'auto';
         const clipX = /hidden|clip|auto|scroll/.test(parentStyle.overflowX);
         const clipY = /hidden|clip|auto|scroll/.test(parentStyle.overflowY);
         if (clipX || clipY) {
-          const box = parent.getBoundingClientRect();
+          exactExposure ||= [parentStyle.borderTopLeftRadius, parentStyle.borderTopRightRadius,
+            parentStyle.borderBottomLeftRadius, parentStyle.borderBottomRightRadius].some(radius => parseFloat(radius) > 0);
+          const box = coordinator.rect(parent);
           if (clipX) { clipLeft = Math.max(clipLeft, box.left); clipRight = Math.min(clipRight, box.right); }
           if (clipY) { clipTop = Math.max(clipTop, box.top); clipBottom = Math.min(clipBottom, box.bottom); }
         }
@@ -252,6 +258,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
       const samples = previous?.samples ?? Array.from({ length: sampleCount }, () =>
         ({ x: 0, base: 0, ceiling: 0, target: 0, depth: 0, exposed: false }));
       let visible = false;
+      const exposure = resample ? coordinator.exposure(boxElement, { left: rect.left, right: rect.right,
+        top: rect.top - 0.5, bottom: rect.top + Math.max(tl.y, tr.y) + 1 }, exactExposure ? 'none' : style.pointerEvents) : undefined;
       for (let i = 0; i < samples.length; i++) {
         const localX = i / (samples.length - 1) * rect.width;
         let curve = 0;
@@ -263,9 +271,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
         const sample = samples[i];
         sample.x = rect.left + localX;
         sample.base = rect.top + curve - 0.5;
-        const hit = resample ? document.elementFromPoint(sample.x, sample.base + 1) : null;
         const exposed = resample ? sample.x >= clipLeft && sample.x <= clipRight && sample.base >= clipTop &&
-          sample.base < clipBottom && !!hit && (hit === boxElement || boxElement.contains(hit)) : sample.exposed;
+          sample.base < clipBottom && exposure!(sample.x, sample.base + 1) : sample.exposed;
         // Occlusion and transient styles must never erase the accumulated history.
         sample.ceiling = Math.min(6, rect.height * 0.18) * profile[i];
         sample.exposed = exposed;
@@ -306,8 +313,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
     if (!element.getBoundingClientRect) return true;
     const previous = decorations.get(element);
     const visible = element.isConnected !== false && element.checkVisibility({ checkVisibilityCSS: true });
-    const rect = visible ? element.getBoundingClientRect() : null;
-    const style = rect ? getComputedStyle(element) : null;
+    const rect = visible ? coordinator.rect(element) : null;
+    const style = rect ? coordinator.style(element) : null;
     const next = rect && style ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
       pointerEvents: style.pointerEvents, zIndex: style.zIndex } : null;
     decorations.set(element, next);
@@ -325,8 +332,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
     for (const surface of surfaces) {
       if (surface.element === element || element.contains?.(surface.element)) exposureAreas.push(surface);
     }
-    if (element.getBoundingClientRect && element.isConnected !== false) {
-      const rect = element.getBoundingClientRect();
+    if (typeof element.getBoundingClientRect === 'function' && element.isConnected !== false) {
+      const rect = coordinator.rect(element);
       exposureAreas.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
     } else allExposure = true;
   }

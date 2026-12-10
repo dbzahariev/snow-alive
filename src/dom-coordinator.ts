@@ -1,9 +1,13 @@
+import { createOcclusionCache } from './occlusion-cache';
+
 export interface DomBatch {
   mutations: MutationRecord[];
   events: Event[];
   resized: Set<Element>;
   all: boolean;
   rescan?: boolean;
+  exposureAll?: boolean;
+  exposureAreas?: Array<{ left: number; right: number; top: number; bottom: number }>;
 }
 
 type Consumer = { read(batch: DomBatch): (() => void); targets(): Iterable<Element>; video: boolean };
@@ -11,6 +15,19 @@ type Consumer = { read(batch: DomBatch): (() => void); targets(): Iterable<Eleme
 /** One event source per tab. Callbacks collect signals; flush reads every cache
  * before committing any of them. No Canvas or layout writes happen here. */
 export function createDomCoordinator(canvas: HTMLCanvasElement) {
+  let rects = new WeakMap<Element, DOMRect>();
+  let styles = new WeakMap<Element, CSSStyleDeclaration>();
+  function rect(element: Element): DOMRect {
+    let value = rects.get(element);
+    if (!value) { value = element.getBoundingClientRect(); rects.set(element, value); }
+    return value;
+  }
+  function style(element: Element): CSSStyleDeclaration {
+    let value = styles.get(element);
+    if (!value) { value = getComputedStyle(element); styles.set(element, value); }
+    return value;
+  }
+  const occlusion = createOcclusionCache(canvas, rect);
   const consumers = new Set<Consumer>();
   let observer: MutationObserver | undefined;
   let sizes: ResizeObserver | undefined;
@@ -63,7 +80,20 @@ export function createDomCoordinator(canvas: HTMLCanvasElement) {
       schedule();
     });
     if (typeof PerformanceObserver !== 'undefined') {
-      try { shifts = new PerformanceObserver(() => { batch.all = true; schedule(); }); shifts.observe({ type: 'layout-shift' }); }
+      try {
+        shifts = new PerformanceObserver(list => {
+          batch.all = true;
+          const entries = list?.getEntries();
+          if (!entries?.length) batch.exposureAll = true;
+          for (const entry of entries ?? []) {
+            const sources = (entry as PerformanceEntry & { sources?: Array<{ previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }> }).sources;
+            if (!sources?.length) batch.exposureAll = true;
+            for (const source of sources ?? []) (batch.exposureAreas ??= []).push(source.previousRect, source.currentRect);
+          }
+          schedule();
+        });
+        shifts.observe({ type: 'layout-shift' });
+      }
       catch { shifts?.disconnect(); shifts = undefined; }
     }
     listeners();
@@ -73,6 +103,8 @@ export function createDomCoordinator(canvas: HTMLCanvasElement) {
   function disconnect(): void {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined; batch = empty(); motion.clear();
+    rects = new WeakMap(); styles = new WeakMap();
+    occlusion.stop();
     observer?.disconnect(); sizes?.disconnect(); shifts?.disconnect();
     observer = undefined; sizes = undefined; shifts = undefined; observed.clear();
     for (const inner of frames.values()) inner.disconnect(); frames.clear();
@@ -112,12 +144,17 @@ export function createDomCoordinator(canvas: HTMLCanvasElement) {
     }
     if (!batch.all && !batch.mutations.length && !batch.events.length && !batch.resized.size) return;
     const current = batch; batch = empty();
+    rects = new WeakMap(); styles = new WeakMap();
+    occlusion.invalidate(current.mutations, !!current.rescan);
     const commits = [...consumers].map(consumer => consumer.read(current));
     for (const commit of commits) commit();
     syncTargets();
   }
   return {
     flush,
+    rect,
+    style,
+    exposure: occlusion.test,
     subscribe(consumer: Consumer) {
       consumers.add(consumer); if (!observer) connect(); else listeners(); batch.all = true; schedule();
       return () => { consumers.delete(consumer); if (!consumers.size) disconnect(); else { listeners(); syncTargets(); } };

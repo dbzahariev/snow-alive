@@ -125,7 +125,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     recordRectRead() { rectReads++; },
     pendingLayout() { return timers.size; },
     observers() { return { mutations, resizes }; },
-    shiftLayout() { for (const observer of shifts) if (observer.connected) observer.callback(); },
+    shiftLayout(areas) { for (const observer of shifts) if (observer.connected) observer.callback(areas ? {getEntries:()=>[{sources:areas.map(rect=>({previousRect:rect,currentRect:rect}))}]} : undefined); },
     settings(values) { const changes = Object.fromEntries(Object.entries(values).map(([key, newValue]) => [key, { newValue }])); for (const fn of storageListeners) fn(changes, 'local'); },
     storageListenerCount() { return storageListeners.size; },
     mutate(target = document.documentElement, records = [{ type: 'attributes', attributeName: 'style', target }]) { for (const observer of mutations) if (observer.connected) observer.callback(records); },

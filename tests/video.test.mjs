@@ -300,3 +300,16 @@ test('a same-origin iframe reload with no video keeps discovery alive for a late
   assert.equal(page.clips().length, 1);
   snow.stop(); assert.ok(observers.every(observer => !observer.connected));
 });
+
+test('rounded video corners retain precise native exposure while the complete player stays protected', () => {
+  const video = media(); video.computed.borderTopLeftRadius = '20px';
+  const page = tab({ videos: [video] });
+  const probe = page.evaluate(`(() => { ${surfaceCode};
+    const canvas = document.createElement('canvas'), dom = createDomCoordinator(canvas), flags=[];
+    dom.exposure = (element,band,flag)=>{flags.push(flag);return ()=>false};
+    const snow = createButtonSnow(canvas,true,dom);dom.flush();return {flags,snow}; })()`);
+  assert.deepEqual(Array.from(probe.flags), ['none'], 'rounded video top edges cannot use a rectangular visibility shortcut');
+  probe.snow.protect(page.drawingContext); assert.equal(page.clips().length, 1);
+  assert.equal(probe.snow.land(0, 120, 300, 3), false);
+  probe.snow.stop(); assert.equal(page.listenerCount(), 0);
+});
