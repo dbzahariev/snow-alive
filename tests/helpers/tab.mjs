@@ -4,7 +4,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const code = readFileSync(new URL('../../dist/content.js', import.meta.url), 'utf8');
 
-export function tab({ hidden = false, contextAvailable = true, seed = 42 } = {}) {
+export function tab({ hidden = false, contextAvailable = true, seed = 42, buttons = [] } = {}) {
   const math = Object.create(Math);
   math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
   const frames = new Map();
@@ -15,6 +15,25 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42 } = {})
   let cover = [];
   let opacities = [];
   let pathCount = 0;
+  let paths = [];
+  let clips = [];
+  let queries = 0;
+  let rectReads = 0;
+  const timers = new Map();
+  let timerId = 0;
+  const mutations = [], resizes = [];
+  class MutationObserver {
+    constructor(callback) { this.callback = callback; this.connected = false; mutations.push(this); }
+    observe() { this.connected = true; }
+    disconnect() { this.connected = false; }
+  }
+  class ResizeObserver {
+    targets = new Set();
+    constructor(callback) { this.callback = callback; resizes.push(this); }
+    observe(element) { this.targets.add(element); }
+    unobserve(element) { this.targets.delete(element); }
+    disconnect() { this.targets.clear(); }
+  }
   class Path2D {
     points = [];
     constructor() { pathCount++; }
@@ -22,10 +41,14 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42 } = {})
     lineTo(x, y) { this.points.push([x, y]); }
     quadraticCurveTo(cx, cy, x, y) { this.points.push([cx, cy], [x, y]); }
     closePath() {}
+    rect(...args) { this.rectangle = args; }
+    roundRect(...args) { this.rounded = args; }
   }
   const context = {
-    setTransform() {}, clearRect() { arcs = []; cover = []; opacities = []; }, beginPath() {},
-    fill(path) { if (path) cover = path.points; },
+    setTransform() {}, clearRect() { arcs = []; cover = []; opacities = []; paths = []; clips = []; },
+    beginPath() { cover = []; },
+    fill(path) { if (path) cover = path.points; if (cover.length) paths.push(cover); },
+    save() {}, restore() {}, clip(path, rule) { clips.push({ path, rule }); },
     arc(...args) { arcs.push(args); opacities.push(this.globalAlpha); },
     moveTo(x, y) { cover.push([x, y]); },
     lineTo(x, y) { cover.push([x, y]); },
@@ -45,11 +68,19 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42 } = {})
   const document = {
     ...target('document'), hidden,
     getElementById: id => nodes.get(id),
+    querySelectorAll() { queries++; return buttons.filter(button => button.isConnected); },
+    elementFromPoint(x, y) {
+      return [...buttons].reverse().find(button => {
+        const r = button.rect;
+        return button.isConnected && button.visible && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+      }) ?? null;
+    },
     createElement() {
       return {
         style: { setProperty() {} }, setAttribute() {},
         getContext: () => contextAvailable ? context : null,
         isConnected: false,
+        contains() { return false; },
         remove() { nodes.delete(this.id); this.isConnected = false; },
       };
     },
@@ -57,15 +88,28 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42 } = {})
   };
   const window = { ...target('window'), innerWidth: 1000, innerHeight: 800, devicePixelRatio: 2 };
   const world = createContext({
-    document, window, Math: math, Path2D,
+    document, window, Math: math, Path2D, MutationObserver, ResizeObserver,
+    getComputedStyle: element => element.computed,
+    setTimeout(fn) { timers.set(++timerId, fn); return timerId; },
+    clearTimeout(id) { timers.delete(id); },
     requestAnimationFrame(fn) { frames.set(++nextFrame, fn); return nextFrame; },
     cancelAnimationFrame(id) { frames.delete(id); },
   });
   return {
     nodes, frames, document, window,
+    drawingContext: context,
+    evaluate(source) { return runInContext(source, world); },
     cover() { return cover; },
     opacities() { return opacities; },
     pathCount() { return pathCount; },
+    paths() { return paths; },
+    clips() { return clips; },
+    domReads() { return { queries, rectReads }; },
+    recordRectRead() { rectReads++; },
+    pendingLayout() { return timers.size; },
+    observers() { return { mutations, resizes }; },
+    mutate(target = document.documentElement) { for (const observer of mutations) if (observer.connected) observer.callback([{ target }]); },
+    flushLayout() { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } },
     inject() { runInContext(code, world); },
     execute(fn, args = []) { return runInContext(`(${fn.toString()})(...${JSON.stringify(args)})`, world); },
     state() { return world.snowTab?.getState(); },

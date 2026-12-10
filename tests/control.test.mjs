@@ -56,7 +56,7 @@ test('default 20, storage preference, actual per-tab state, live count without r
     assert.equal(page.nodes.get('snowtab-canvas'), canvas);
     assert.equal(page.tick(10000).length, 20, 'a target update must not add or remove particles instantly');
     assert.deepEqual(page.cover(), cover, 'changing count must preserve accumulated snow');
-    assert.equal(page.frames.size, 1); assert.equal(page.listenerCount(), 2);
+    assert.equal(page.frames.size, 1); assert.equal(page.listenerCount(), 8);
   }
   assert.equal(app.storage.particleCount, 70);
   response = await app.send({ type: 'snowtab:get', tabId: 2 });
@@ -136,7 +136,7 @@ test('popup displays actual state, updates on input, and keeps latest response',
 
 test('manifest and popup declare only requested permissions and accessible slider bounds', () => {
   const manifest = JSON.parse(readFileSync(new URL('../dist/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.version, '0.0.7');
+  assert.equal(manifest.version, '0.0.8');
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.equal(manifest.action.default_popup, 'popup.html');
   const html = readFileSync(new URL('../dist/popup.html', import.meta.url), 'utf8');

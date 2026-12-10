@@ -31,7 +31,7 @@ test('increasing intensity preserves existing motion and gradually adds only fro
   }
   assert.equal(changed.tick(13100).length, 150);
   assert.equal(changed.frames.size, 1);
-  assert.equal(changed.listenerCount(), 2);
+  assert.equal(changed.listenerCount(), 8);
 });
 
 test('decreasing intensity retires only landed flakes and preserves the cover', () => {

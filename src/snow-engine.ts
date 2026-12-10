@@ -10,6 +10,8 @@
   swayOffset: number;
 }
 
+import { createButtonSnow } from './button-snow';
+
 export interface SnowEngine {
   stop(): void;
   setParticleCount(count: number): void;
@@ -23,6 +25,7 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
     return;
   }
   const ctx = context;
+  const buttons = createButtonSnow(canvas);
   let width = window.innerWidth;
   let height = window.innerHeight;
   let pixelRatio = 0;
@@ -188,6 +191,7 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
     // Compact survivors in place, keeping their identity, order and motion.
     for (let read = 0; read < flakes.length; read++) {
       const flake = flakes[read];
+      const previousBottom = flake.y + flake.radius;
       // Difference of offsets gives smooth sway without frame-rate-dependent drift.
       const swayOffset = Math.sin(elapsed * flake.swayFrequency + flake.swayPhase);
       flake.x += windDrift + flake.swayAmplitude * (swayOffset - flake.swayOffset);
@@ -197,10 +201,11 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
         flake.x = ((flake.x + flake.radius) % span + span) % span - flake.radius;
       }
       flake.y += flake.speed * seconds;
+      const onButton = buttons.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius);
       // Only flakes near the bottom need a surface-profile lookup.
-      if (flake.y + flake.radius >= height - maxDepth &&
-          flake.y + flake.radius >= height - surfaceDepth(flake.x)) {
-        deposit(Math.max(0, Math.min(width, flake.x)), flake.radius);
+      if (onButton || (flake.y + flake.radius >= height - maxDepth &&
+          flake.y + flake.radius >= height - surfaceDepth(flake.x))) {
+        if (!onButton) deposit(Math.max(0, Math.min(width, flake.x)), flake.radius);
         if (activeCount > targetCount) {
           activeCount--;
           continue;
@@ -224,6 +229,7 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
       spawnElapsed = 0;
     }
     ctx.globalAlpha = 1;
+    buttons.draw(ctx, seconds);
     drawCover(seconds);
     frameId = requestAnimationFrame(animate);
   }
@@ -248,6 +254,7 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
       frameId = undefined;
       previousTime = undefined;
       spawnElapsed = 0;
+      buttons.stop();
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', updateVisibility);
       flakes.length = 0;
