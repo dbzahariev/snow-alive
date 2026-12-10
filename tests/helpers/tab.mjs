@@ -19,6 +19,9 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   let clips = [];
   let queries = 0;
   let rectReads = 0;
+  let renders = 0;
+  let sineCalls = 0;
+  math.sin = value => { sineCalls++; return Math.sin(value); };
   const timers = new Map();
   let timerId = 0;
   const mutations = [], resizes = [];
@@ -45,7 +48,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     roundRect(...args) { this.rounded = args; }
   }
   const context = {
-    setTransform() {}, clearRect() { arcs = []; cover = []; opacities = []; paths = []; clips = []; },
+    setTransform() {}, clearRect() { renders++; arcs = []; cover = []; opacities = []; paths = []; clips = []; },
     beginPath() { cover = []; },
     fill(path) { if (path) cover = path.points; if (cover.length) paths.push(cover); },
     save() {}, restore() {}, clip(path, rule) { clips.push({ path, rule }); },
@@ -105,6 +108,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     paths() { return paths; },
     clips() { return clips; },
     domReads() { return { queries, rectReads }; },
+    work() { return { renders, sineCalls }; },
     recordRectRead() { rectReads++; },
     pendingLayout() { return timers.size; },
     observers() { return { mutations, resizes }; },

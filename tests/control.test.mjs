@@ -136,7 +136,7 @@ test('popup displays actual state, updates on input, and keeps latest response',
 
 test('manifest and popup declare only requested permissions and accessible slider bounds', () => {
   const manifest = JSON.parse(readFileSync(new URL('../dist/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.version, '0.0.8');
+  assert.equal(manifest.version, '0.0.9');
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.equal(manifest.action.default_popup, 'popup.html');
   const html = readFileSync(new URL('../dist/popup.html', import.meta.url), 'utf8');

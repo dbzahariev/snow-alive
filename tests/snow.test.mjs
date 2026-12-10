@@ -56,7 +56,7 @@ test('visual particle count, motion, recycling and viewport resize remain intact
   const t = tab(); t.click();
   const first = t.tick(0);
   assert.equal(first.length, 150);
-  const next = t.tick(16);
+  const next = t.tick(17);
   assert.ok(next[0][1] > first[0][1]);
   t.window.innerWidth = 500; t.window.innerHeight = 400;
   t.emit('window:resize');
@@ -158,8 +158,8 @@ test('cover grows smoothly and unevenly, stays capped, pauses, resizes and reset
   t.tick(100000);
   assert.deepEqual(depths(), previous, 'hidden time must not advance accumulation');
   t.window.innerWidth = 480; t.window.innerHeight = 300; t.window.scrollY = 5000;
-  t.emit('window:resize'); t.tick(100000);
-  depths().forEach((depth, i) => assert.ok(Math.abs(depth - previous[i]) < 1e-10));
+  t.emit('window:resize'); t.tick(100000 + 1000 / 60);
+  depths().forEach((depth, i) => assert.ok(depth >= previous[i] - 1e-10 && depth <= previous[i] + 1.5));
   assert.equal(t.cover().at(-1)[1], 300, 'cover remains anchored to viewport bottom');
   for (let frame = 1; frame <= 3000; frame++) {
     t.tick(100000 + frame * 100);
@@ -216,11 +216,11 @@ test('settled cover geometry is reused and invalidated on resize and restart', (
   for (let i = 0; i < 100; i++) t.tick(0);
   assert.equal(t.pathCount(), initialPaths, 'no path allocation each frame');
   const before = t.cover();
-  t.window.innerWidth = 500; t.emit('window:resize'); t.tick(0);
+  t.window.innerWidth = 500; t.emit('window:resize'); t.tick(17);
   assert.equal(t.pathCount(), initialPaths + 1);
   assert.notDeepEqual(t.cover(), before);
-  t.emit('window:resize'); t.tick(0);
+  t.emit('window:resize'); t.tick(17);
   assert.equal(t.pathCount(), initialPaths + 1, 'unchanged resize must not reset Canvas');
-  t.click(); t.click(); t.tick(0);
+  t.click(); t.click(); t.tick(17);
   assert.ok(t.pathCount() > initialPaths + 1);
 });

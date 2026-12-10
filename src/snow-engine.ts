@@ -31,6 +31,9 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
   let pixelRatio = 0;
   let frameId: number | undefined;
   let previousTime: number | undefined;
+  const frameInterval = 1000 / 60;
+  const timingTolerance = 0.000001; // Floating-point noise in rAF timestamps only.
+  const maximumGap = 100; // Keep the existing 100 ms boundary for normal delta time.
   let elapsed = 0;
   let windCosSlow = 1;
   let windCosFast = 1;
@@ -173,7 +176,14 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | u
   }
 
   function animate(time: number): void {
-    const seconds = previousTime === undefined ? 0 : Math.min((time - previousTime) / 1000, 0.1);
+    const gap = previousTime === undefined ? 0 : time - previousTime;
+    if (previousTime !== undefined && gap + timingTolerance < frameInterval) {
+      frameId = requestAnimationFrame(animate);
+      return;
+    }
+    // At most one update per callback. Discard long stalls rather than catching up
+    // or jumping the flakes, wind, births and deposits forward on the next frame.
+    const seconds = gap > maximumGap + timingTolerance ? 0 : Math.max(0, gap / 1000);
     previousTime = time;
     elapsed += seconds;
     // Integrate a shared, slowly changing wind velocity (at most 18 px/s).
