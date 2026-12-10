@@ -8,6 +8,6 @@ chrome.action.onClicked.addListener(async (tab) => {
     });
   } catch (error) {
     // Chrome does not allow injection into protected pages such as chrome://.
-    console.warn('SnowTab could not display its message on this page.', error);
+    console.warn('SnowTab could not start snowfall on this page.', error);
   }
 });

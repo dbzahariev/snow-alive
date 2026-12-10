@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
   "name": "SnowTab",
-  "version": "0.0.1",
-  "description": "Начална проверка на SnowTab върху активната страница.",
+  "version": "0.0.2",
+  "description": "Декоративен Canvas снеговалеж върху активната страница.",
   "permissions": ["activeTab", "scripting"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
   "action": {
-    "default_title": "SnowTab v0.0.1"
+    "default_title": "SnowTab v0.0.2"
   }
 }
