@@ -6,7 +6,7 @@
   speed: number;
 }
 
-export function startSnow(canvas: HTMLCanvasElement): void {
+export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
   const context = canvas.getContext('2d');
   if (!context) {
     canvas.remove();
@@ -71,4 +71,16 @@ export function startSnow(canvas: HTMLCanvasElement): void {
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', updateVisibility);
   updateVisibility();
+
+  return () => {
+    if (frameId !== undefined) cancelAnimationFrame(frameId);
+    frameId = undefined;
+    previousTime = undefined;
+    window.removeEventListener('resize', resize);
+    document.removeEventListener('visibilitychange', updateVisibility);
+    flakes.length = 0;
+    canvas.remove();
+    canvas.width = 0;
+    canvas.height = 0;
+  };
 }

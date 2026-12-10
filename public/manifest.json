@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SnowTab",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Декоративен Canvas снеговалеж върху активната страница.",
   "permissions": ["activeTab", "scripting"],
   "background": {
@@ -9,6 +9,6 @@
     "type": "module"
   },
   "action": {
-    "default_title": "SnowTab v0.0.2"
+    "default_title": "SnowTab v0.0.3"
   }
 }
