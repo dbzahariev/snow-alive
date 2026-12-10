@@ -14,8 +14,18 @@ function tab({ hidden = false, contextAvailable = true, seed = 42 } = {}) {
   let nextFrame = 0;
   let arcs = [];
   let cover = [];
+  let pathCount = 0;
+  class Path2D {
+    points = [];
+    constructor() { pathCount++; }
+    moveTo(x, y) { this.points.push([x, y]); }
+    lineTo(x, y) { this.points.push([x, y]); }
+    quadraticCurveTo(cx, cy, x, y) { this.points.push([cx, cy], [x, y]); }
+    closePath() {}
+  }
   const context = {
-    setTransform() {}, clearRect() { arcs = []; cover = []; }, beginPath() {}, fill() {},
+    setTransform() {}, clearRect() { arcs = []; cover = []; }, beginPath() {},
+    fill(path) { if (path) cover = path.points; },
     arc(...args) { arcs.push(args); },
     moveTo(x, y) { cover.push([x, y]); },
     lineTo(x, y) { cover.push([x, y]); },
@@ -46,13 +56,14 @@ function tab({ hidden = false, contextAvailable = true, seed = 42 } = {}) {
   };
   const window = { ...target('window'), innerWidth: 1000, innerHeight: 800, devicePixelRatio: 2 };
   const world = createContext({
-    document, window, Math: math,
+    document, window, Math: math, Path2D,
     requestAnimationFrame(fn) { frames.set(++nextFrame, fn); return nextFrame; },
     cancelAnimationFrame(id) { frames.delete(id); },
   });
   return {
     nodes, frames, document, window,
     cover() { return cover; },
+    pathCount() { return pathCount; },
     click() { runInContext(code, world); },
     emit(key) { for (const fn of events.get(key) ?? []) fn(); },
     listenerCount() { return [...events.values()].reduce((sum, set) => sum + set.size, 0); },
@@ -68,7 +79,7 @@ function tab({ hidden = false, contextAvailable = true, seed = 42 } = {}) {
 
 test('repeated toggles release frames, listeners, canvas and backing buffer', () => {
   const t = tab();
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 500; i++) {
     t.click();
     assert.equal(t.nodes.size, 1);
     assert.equal(t.frames.size, 1);
@@ -264,6 +275,26 @@ test('mature drifts keep distinct irregular peaks and valleys across random prof
     const gaps = peaks.slice(1).map((p, i) => p.x - peaks[i].x);
     assert.ok(Math.max(...gaps) - Math.min(...gaps) > 10, 'peak spacing must not repeat');
     profiles.push(samples.map(p => p.depth.toFixed(2)).join(','));
+    const cachedPaths = t.pathCount();
+    for (let frame = 18001; frame <= 18100; frame++) t.tick(frame * 100);
+    assert.equal(t.pathCount(), cachedPaths, 'saturated cover must reuse its cached path');
   }
   assert.equal(new Set(profiles).size, 3, 'each activation can create a different silhouette');
+});
+
+test('settled cover geometry is reused and invalidated on resize and restart', () => {
+  const t = tab(); t.click();
+  t.window.innerHeight = 1e6; t.emit('window:resize');
+  t.tick(0);
+  const initialPaths = t.pathCount();
+  for (let i = 0; i < 100; i++) t.tick(0);
+  assert.equal(t.pathCount(), initialPaths, 'no path allocation each frame');
+  const before = t.cover();
+  t.window.innerWidth = 500; t.emit('window:resize'); t.tick(0);
+  assert.equal(t.pathCount(), initialPaths + 1);
+  assert.notDeepEqual(t.cover(), before);
+  t.emit('window:resize'); t.tick(0);
+  assert.equal(t.pathCount(), initialPaths + 1, 'unchanged resize must not reset Canvas');
+  t.click(); t.click(); t.tick(0);
+  assert.ok(t.pathCount() > initialPaths + 1);
 });

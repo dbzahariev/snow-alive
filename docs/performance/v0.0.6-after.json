@@ -1,0 +1,128 @@
+{
+  "randomSeed": 42,
+  "chrome": {
+    "protocolVersion": "1.3",
+    "product": "Chrome/159.0.8154.58",
+    "revision": "@dddaafb376caed960222ec039fe068737c3bb2db",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "jsVersion": "15.9.128.52"
+  },
+  "node": "v24.14.0",
+  "viewport": {
+    "width": 1262,
+    "height": 704,
+    "dpr": 1
+  },
+  "samples": [
+    {
+      "wallSeconds": 5.0099434,
+      "frames": 725,
+      "frameMeanMs": 0.24013793063574823,
+      "frameP50Ms": 0.20000000298023224,
+      "frameP95Ms": 0.4000000059604645,
+      "frameMaxMs": 0.8999999910593033,
+      "rendererCPUPercentOfOneCore": 30.10497084657682,
+      "mainThreadBusyPercent": 12.145925640597056,
+      "jsHeapBytes": 1098548
+    },
+    {
+      "wallSeconds": 5.010101,
+      "frames": 723,
+      "frameMeanMs": 0.21051175684190226,
+      "frameP50Ms": 0.20000000298023224,
+      "frameP95Ms": 0.4000000059604645,
+      "frameMaxMs": 0.9000000059604645,
+      "rendererCPUPercentOfOneCore": 24.242824645650863,
+      "mainThreadBusyPercent": 10.752577642646328,
+      "jsHeapBytes": 1025472
+    },
+    {
+      "wallSeconds": 5.0022366,
+      "frames": 722,
+      "frameMeanMs": 0.16551246518821267,
+      "frameP50Ms": 0.19999998807907104,
+      "frameP95Ms": 0.30000001192092896,
+      "frameMaxMs": 0.7000000029802322,
+      "rendererCPUPercentOfOneCore": 20.48413703582115,
+      "mainThreadBusyPercent": 8.414875857731317,
+      "jsHeapBytes": 1020328
+    }
+  ],
+  "stopped": {
+    "heapBytes": 568872,
+    "documents": 1,
+    "nodes": 4,
+    "jsEventListeners": 0
+  },
+  "toggleHeap": [
+    {
+      "heapBytes": 561420,
+      "documents": 1,
+      "nodes": 4,
+      "jsEventListeners": 0
+    },
+    {
+      "heapBytes": 561596,
+      "documents": 1,
+      "nodes": 4,
+      "jsEventListeners": 0
+    },
+    {
+      "heapBytes": 561740,
+      "documents": 1,
+      "nodes": 4,
+      "jsEventListeners": 0
+    },
+    {
+      "heapBytes": 562680,
+      "documents": 1,
+      "nodes": 4,
+      "jsEventListeners": 0
+    },
+    {
+      "heapBytes": 562680,
+      "documents": 1,
+      "nodes": 4,
+      "jsEventListeners": 0
+    }
+  ],
+  "visibility": {
+    "hidden": true,
+    "hiddenFrames": 0,
+    "resumedFrames": 146
+  },
+  "stress": {
+    "simulatedSeconds": 3600,
+    "resizeEvents": 3601,
+    "canvasesWhileRunning": 1,
+    "canvasesAfterStop": 0,
+    "pendingFrameAfterStop": false
+  },
+  "visualComparison": [
+    {
+      "simulatedSeconds": 0,
+      "differentChannelPercent": 0,
+      "maxChannelDifference": 0,
+      "meanChannelDifference": 0
+    },
+    {
+      "simulatedSeconds": 5,
+      "differentChannelPercent": 0,
+      "maxChannelDifference": 0,
+      "meanChannelDifference": 0
+    },
+    {
+      "simulatedSeconds": 120,
+      "differentChannelPercent": 0,
+      "maxChannelDifference": 0,
+      "meanChannelDifference": 0
+    }
+  ],
+  "afterStress": {
+    "heapBytes": 704892,
+    "documents": 1,
+    "nodes": 4,
+    "jsEventListeners": 0
+  },
+  "limitations": "Dedicated headless Chrome about:blank. Frame timing covers JS callback and Canvas command submission, not GPU completion. CPU sums renderer process CPU seconds. Heap is JS only, not GPU/total Chrome memory. Stress time is simulated."
+}

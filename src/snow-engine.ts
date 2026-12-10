@@ -7,6 +7,7 @@
   swayAmplitude: number;
   swayFrequency: number;
   swayPhase: number;
+  swayOffset: number;
 }
 
 export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
@@ -18,40 +19,58 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
   const ctx = context;
   let width = window.innerWidth;
   let height = window.innerHeight;
+  let pixelRatio = 0;
   let frameId: number | undefined;
   let previousTime: number | undefined;
   let elapsed = 0;
+  let windCosSlow = 1;
+  let windCosFast = 1;
+  let settledCover: Path2D | undefined;
   const maxDepth = 30; // CSS pixels, independent of devicePixelRatio.
 
   function deposit(x: number, radius: number): void {
     const spread = 24 + radius * 8;
     for (let i = 0; i < snow.length; i++) {
-      const distance = (i / (snow.length - 1) * width - x) / spread;
-      const amount = (0.25 + radius * 0.15) * Math.exp(-distance * distance / 2);
       const sample = snow[i];
+      if (sample.ceiling - sample.target < 0.000001) continue;
+      const distance = (sample.x - x) / spread;
+      const amount = (0.25 + radius * 0.15) * Math.exp(-distance * distance / 2);
       // Each position approaches its own persistent ceiling; valleys never fill flat.
       sample.target += amount * (1 - sample.target / sample.ceiling);
+      settledCover = undefined;
     }
   }
 
   function drawCover(seconds: number): void {
+    if (settledCover) {
+      ctx.fill(settledCover);
+      return;
+    }
     const blend = 1 - Math.exp(-seconds * 3);
-    for (const sample of snow) sample.depth += (sample.target - sample.depth) * blend;
-    ctx.beginPath();
-    ctx.moveTo(0, height);
-    ctx.lineTo(0, height - snow[0].depth);
+    let settled = true;
+    for (const sample of snow) {
+      sample.depth += (sample.target - sample.depth) * blend;
+      if (sample.target - sample.depth > 0.000001) settled = false;
+    }
+    // Cache only settled geometry; growing cover uses Canvas's reusable current path.
+    const path = settled ? new Path2D() : ctx;
+    if (!settled) ctx.beginPath();
+    path.moveTo(0, height);
+    path.lineTo(0, height - snow[0].depth);
     for (let i = 1; i < snow.length; i++) {
-      const x = i / (snow.length - 1) * width;
-      const previousX = (i - 1) / (snow.length - 1) * width;
+      const x = snow[i].x;
+      const previousX = snow[i - 1].x;
       // Midpoint quadratic segments join smoothly and stay inside the depth cap.
-      ctx.quadraticCurveTo(previousX, height - snow[i - 1].depth,
+      path.quadraticCurveTo(previousX, height - snow[i - 1].depth,
         (previousX + x) / 2, height - (snow[i - 1].depth + snow[i].depth) / 2);
     }
-    ctx.lineTo(width, height - snow[snow.length - 1].depth);
-    ctx.lineTo(width, height);
-    ctx.closePath();
-    ctx.fillStyle = '#fff';
-    ctx.fill();
+    path.lineTo(width, height - snow[snow.length - 1].depth);
+    path.lineTo(width, height);
+    path.closePath();
+    if (settled) {
+      settledCover = path as Path2D;
+      ctx.fill(settledCover);
+    } else ctx.fill();
   }
   const flakes: Snowflake[] = Array.from({ length: 150 }, () => ({
     x: Math.random() * width,
@@ -62,7 +81,9 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
     swayAmplitude: 6 + Math.random() * 12,
     swayFrequency: 0.5 + Math.random() * 0.8,
     swayPhase: Math.random() * Math.PI * 2,
+    swayOffset: 0,
   }));
+  for (const flake of flakes) flake.swayOffset = Math.sin(flake.swayPhase);
 
   // Irregularly spaced peaks and valleys define a stable, non-repeating silhouette.
   // Independent widths on either side of a peak avoid symmetric mounds.
@@ -85,20 +106,24 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
     const b = knots[right];
     const fraction = a === b ? 0 : (x - a.x) / (b.x - a.x);
     const blend = (1 - Math.cos(fraction * Math.PI)) / 2;
-    return { depth: 0, target: 0, ceiling: a.depth + (b.depth - a.depth) * blend };
+    return { x: x * width, depth: 0, target: 0, ceiling: a.depth + (b.depth - a.depth) * blend };
   });
 
   function resize(): void {
+    const ratio = window.devicePixelRatio || 1;
+    if (width === window.innerWidth && height === window.innerHeight && pixelRatio === ratio) return;
     const oldWidth = width;
     const oldHeight = height;
     width = window.innerWidth;
     height = window.innerHeight;
-    const ratio = window.devicePixelRatio || 1;
+    pixelRatio = ratio;
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     canvas.style.setProperty('width', `${width}px`, 'important');
     canvas.style.setProperty('height', `${height}px`, 'important');
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    settledCover = undefined;
+    for (let i = 0; i < snow.length; i++) snow[i].x = i / (snow.length - 1) * width;
     for (const flake of flakes) {
       flake.x *= width / (oldWidth || 1);
       flake.y *= height / (oldHeight || 1);
@@ -108,20 +133,22 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
   function animate(time: number): void {
     const seconds = previousTime === undefined ? 0 : Math.min((time - previousTime) / 1000, 0.1);
     previousTime = time;
-    const previousElapsed = elapsed;
     elapsed += seconds;
     // Integrate a shared, slowly changing wind velocity (at most 18 px/s).
     // Animation time pauses with the tab, so resuming never advances the wind.
-    const windDrift =
-      (12 / 0.13) * (Math.cos(previousElapsed * 0.13) - Math.cos(elapsed * 0.13)) +
-      (6 / 0.31) * (Math.cos(previousElapsed * 0.31) - Math.cos(elapsed * 0.31));
+    const nextWindCosSlow = Math.cos(elapsed * 0.13);
+    const nextWindCosFast = Math.cos(elapsed * 0.31);
+    const windDrift = (12 / 0.13) * (windCosSlow - nextWindCosSlow) +
+      (6 / 0.31) * (windCosFast - nextWindCosFast);
+    windCosSlow = nextWindCosSlow;
+    windCosFast = nextWindCosFast;
     ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#fff';
     for (const flake of flakes) {
       // Difference of offsets gives smooth sway without frame-rate-dependent drift.
-      flake.x += windDrift + flake.swayAmplitude * (
-        Math.sin(elapsed * flake.swayFrequency + flake.swayPhase) -
-        Math.sin(previousElapsed * flake.swayFrequency + flake.swayPhase)
-      );
+      const swayOffset = Math.sin(elapsed * flake.swayFrequency + flake.swayPhase);
+      flake.x += windDrift + flake.swayAmplitude * (swayOffset - flake.swayOffset);
+      flake.swayOffset = swayOffset;
       const span = width + 2 * flake.radius;
       if (flake.x < -flake.radius || flake.x > width + flake.radius) {
         flake.x = ((flake.x + flake.radius) % span + span) % span - flake.radius;
@@ -133,10 +160,11 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
         flake.x = Math.random() * width;
       }
       ctx.beginPath();
-      ctx.fillStyle = `rgba(255,255,255,${flake.opacity})`;
+      ctx.globalAlpha = flake.opacity;
       ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
     drawCover(seconds);
     frameId = requestAnimationFrame(animate);
   }
@@ -161,6 +189,7 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
     document.removeEventListener('visibilitychange', updateVisibility);
     flakes.length = 0;
     snow.length = 0;
+    settledCover = undefined;
     canvas.remove();
     canvas.width = 0;
     canvas.height = 0;
