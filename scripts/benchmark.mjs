@@ -60,7 +60,9 @@ try {
     if (response.exceptionDetails) throw new Error(JSON.stringify(response.exceptionDetails));
     return response.result.value;
   };
-  const code = await readFile(process.argv[3] ?? new URL('../dist/content.js', import.meta.url), 'utf8');
+  const bundle = await readFile(process.argv[3] ?? new URL('../dist/content.js', import.meta.url), 'utf8');
+  // Keep the historical 150-particle workload when using the v0.0.7 controller.
+  const code = bundle + '\n;globalThis.snowTab?.update({ enabled: !globalThis.snowTab.getState().enabled, count: 150 });';
   await call('Performance.enable');
   await call('Page.enable');
   await call('Page.bringToFront');

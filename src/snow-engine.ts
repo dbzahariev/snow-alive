@@ -10,7 +10,13 @@
   swayOffset: number;
 }
 
-export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
+export interface SnowEngine {
+  stop(): void;
+  setParticleCount(count: number): void;
+  getParticleCount(): number;
+}
+
+export function startSnow(canvas: HTMLCanvasElement, count = 20): SnowEngine | undefined {
   const context = canvas.getContext('2d');
   if (!context) {
     canvas.remove();
@@ -72,18 +78,31 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
       ctx.fill(settledCover);
     } else ctx.fill();
   }
-  const flakes: Snowflake[] = Array.from({ length: 150 }, () => ({
-    x: Math.random() * width,
-    y: Math.random() * height,
-    radius: 1 + Math.random() * 3,
-    opacity: 0.3 + Math.random() * 0.6,
-    speed: 25 + Math.random() * 65,
-    swayAmplitude: 6 + Math.random() * 12,
-    swayFrequency: 0.5 + Math.random() * 0.8,
-    swayPhase: Math.random() * Math.PI * 2,
-    swayOffset: 0,
-  }));
-  for (const flake of flakes) flake.swayOffset = Math.sin(flake.swayPhase);
+  function createFlake(): Snowflake {
+    const flake = {
+      x: Math.random() * width,
+      y: Math.random() * height,
+      radius: 1 + Math.random() * 3,
+      opacity: 0.3 + Math.random() * 0.6,
+      speed: 25 + Math.random() * 65,
+      swayAmplitude: 6 + Math.random() * 12,
+      swayFrequency: 0.5 + Math.random() * 0.8,
+      swayPhase: Math.random() * Math.PI * 2,
+      swayOffset: 0,
+    };
+    flake.swayOffset = Math.sin(elapsed * flake.swayFrequency + flake.swayPhase);
+    return flake;
+  }
+  function normalizeCount(value: number): number {
+    return Number.isFinite(value) ? Math.max(10, Math.min(150, Math.round(value / 10) * 10)) : 20;
+  }
+  const flakes = Array.from({ length: normalizeCount(count) }, createFlake);
+
+  function setParticleCount(value: number): void {
+    const nextCount = normalizeCount(value);
+    if (nextCount < flakes.length) flakes.length = nextCount;
+    while (flakes.length < nextCount) flakes.push(createFlake());
+  }
 
   // Irregularly spaced peaks and valleys define a stable, non-repeating silhouette.
   // Independent widths on either side of a peak avoid symmetric mounds.
@@ -181,17 +200,21 @@ export function startSnow(canvas: HTMLCanvasElement): (() => void) | undefined {
   document.addEventListener('visibilitychange', updateVisibility);
   updateVisibility();
 
-  return () => {
-    if (frameId !== undefined) cancelAnimationFrame(frameId);
-    frameId = undefined;
-    previousTime = undefined;
-    window.removeEventListener('resize', resize);
-    document.removeEventListener('visibilitychange', updateVisibility);
-    flakes.length = 0;
-    snow.length = 0;
-    settledCover = undefined;
-    canvas.remove();
-    canvas.width = 0;
-    canvas.height = 0;
+  return {
+    setParticleCount,
+    getParticleCount: () => flakes.length,
+    stop() {
+      if (frameId !== undefined) cancelAnimationFrame(frameId);
+      frameId = undefined;
+      previousTime = undefined;
+      window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', updateVisibility);
+      flakes.length = 0;
+      snow.length = 0;
+      settledCover = undefined;
+      canvas.remove();
+      canvas.width = 0;
+      canvas.height = 0;
+    },
   };
 }

@@ -1,13 +1,57 @@
-chrome.action.onClicked.addListener(async (tab) => {
-  if (tab.id === undefined) return;
+import type { SnowController, SnowRequest, SnowResponse, SnowState, SnowUpdate } from './contracts';
 
+// Chrome serializes this function into the tab's isolated world: no runtime imports.
+function controlPage(update?: SnowUpdate): SnowState | null {
+  const controller = (globalThis as typeof globalThis & { snowTab?: SnowController }).snowTab;
+  return controller ? (update ? controller.update(update) : controller.getState()) : null;
+}
+
+function validCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 10 && value <= 150 && value % 10 === 0;
+}
+
+async function handle(request: SnowRequest): Promise<SnowResponse> {
   try {
-    await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      files: ['content.js'],
-    });
+    const saved = await chrome.storage.local.get({ particleCount: 20 });
+    const preferred = validCount(saved.particleCount) ? saved.particleCount : 20;
+    const target = { tabId: request.tabId };
+    let [result] = await chrome.scripting.executeScript({ target, func: controlPage });
+    if (!result?.result) {
+      await chrome.scripting.executeScript({ target, files: ['content.js'] });
+    }
+    if (request.type === 'snowtab:update') {
+      if (request.count !== undefined) {
+        await chrome.storage.local.set({ particleCount: request.count });
+      }
+      [result] = await chrome.scripting.executeScript({ target, func: controlPage,
+        args: [{ enabled: request.enabled, count: request.count }] });
+    } else {
+      [result] = await chrome.scripting.executeScript({ target, func: controlPage });
+    }
+    const state = result?.result;
+    if (!state) throw new Error('SnowTab controller is unavailable');
+    return { ok: true, state: { ...state,
+      count: request.type === 'snowtab:get' && !state.enabled ? preferred : state.count } };
   } catch (error) {
-    // Chrome does not allow injection into protected pages such as chrome://.
-    console.warn('SnowTab could not start snowfall on this page.', error);
+    console.warn('SnowTab could not update this tab.', error);
+    return { ok: false, error: 'SnowTab не е достъпен на тази страница.' };
   }
+}
+
+// Keep requests ordered even when the slider moves rapidly or the popup closes.
+const pending = new Map<number, Promise<unknown>>();
+chrome.runtime.onMessage.addListener((request: SnowRequest, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || !request ||
+      !['snowtab:get', 'snowtab:update'].includes(request.type) ||
+      !Number.isInteger(request.tabId) || request.tabId < 0 ||
+      (request.count !== undefined && !validCount(request.count)) ||
+      (request.enabled !== undefined && typeof request.enabled !== 'boolean')) return false;
+
+  const previous = pending.get(request.tabId) ?? Promise.resolve();
+  const task = previous.then(() => handle(request)).then(sendResponse);
+  pending.set(request.tabId, task);
+  void task.finally(() => {
+    if (pending.get(request.tabId) === task) pending.delete(request.tabId);
+  });
+  return true;
 });

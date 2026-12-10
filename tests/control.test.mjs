@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { createContext, runInContext } from 'node:vm';
+import { tab } from './helpers/tab.mjs';
+
+const backgroundCode = readFileSync(new URL('../dist/background.js', import.meta.url), 'utf8');
+const popupCode = readFileSync(new URL('../dist/popup.js', import.meta.url), 'utf8');
+
+function extension(initial = {}) {
+  const tabs = new Map([[1, tab()], [2, tab()]]);
+  const storage = { ...initial };
+  let listener;
+  const chrome = {
+    runtime: { id: 'snowtab', onMessage: { addListener(fn) { listener = fn; } } },
+    storage: { local: {
+      async get(defaults) { return { ...defaults, ...storage }; },
+      async set(values) { Object.assign(storage, values); },
+    } },
+    scripting: {
+      async executeScript({ target, files, func, args }) {
+        const page = tabs.get(target.tabId);
+        if (!page) throw new Error('Cannot access this page');
+        if (files) { page.inject(); return [{ result: undefined }]; }
+        return [{ result: page.execute(func, args) }];
+      },
+    },
+  };
+  runInContext(backgroundCode, createContext({ chrome, console: { warn() {} } }));
+  function send(message) {
+    return new Promise(resolve => {
+      const accepted = listener(message, { id: chrome.runtime.id }, resolve);
+      if (!accepted) resolve(undefined);
+    });
+  }
+  return { tabs, storage, send };
+}
+
+test('default 20, storage preference, actual per-tab state, live count without resetting cover', async () => {
+  const app = extension();
+  let response = await app.send({ type: 'snowtab:get', tabId: 1 });
+  assert.equal(response.state.enabled, false); assert.equal(response.state.count, 20);
+  const page = app.tabs.get(1);
+  assert.equal(page.nodes.size, 0); // Opening the popup does not start snowfall.
+  await app.send({ type: 'snowtab:update', tabId: 1, enabled: true, count: 20 });
+  assert.equal(page.tick(0).length, 20);
+  page.window.innerHeight = 120; page.emit('window:resize');
+  for (let i = 1; i <= 100; i++) page.tick(i * 100);
+  const canvas = page.nodes.get('snowtab-canvas');
+  const cover = page.cover();
+  assert.ok(cover.some(([, y]) => y < 120));
+  for (const count of [150, 10, 70]) {
+    response = await app.send({ type: 'snowtab:update', tabId: 1, count });
+    assert.equal(response.state.count, count);
+    assert.equal(response.state.enabled, true);
+    assert.equal(page.nodes.get('snowtab-canvas'), canvas);
+    assert.equal(page.tick(10000).length, count);
+    assert.deepEqual(page.cover(), cover, 'changing count must preserve accumulated snow');
+    assert.equal(page.frames.size, 1); assert.equal(page.listenerCount(), 2);
+  }
+  assert.equal(app.storage.particleCount, 70);
+  response = await app.send({ type: 'snowtab:get', tabId: 2 });
+  assert.equal(response.state.enabled, false); assert.equal(response.state.count, 70);
+  await app.send({ type: 'snowtab:update', tabId: 2, count: 30, enabled: true });
+  response = await app.send({ type: 'snowtab:get', tabId: 1 });
+  assert.equal(response.state.count, 70, 'popup must show the running tab, not another tab preference');
+  await app.send({ type: 'snowtab:update', tabId: 1, enabled: false });
+  assert.equal(page.nodes.size, 0); assert.equal(page.frames.size, 0); assert.equal(page.listenerCount(), 0);
+  assert.equal(app.tabs.get(2).state().enabled, true);
+  const reopened = extension({ particleCount: app.storage.particleCount });
+  assert.equal((await reopened.send({ type: 'snowtab:get', tabId: 1 })).state.count, 30);
+});
+
+test('ordered rapid updates, re-injection, missing Canvas, validation and protected tabs', async () => {
+  const app = extension({ particleCount: 'invalid' });
+  assert.equal((await app.send({ type: 'snowtab:get', tabId: 1 })).state.count, 20);
+  await app.send({ type: 'snowtab:update', tabId: 1, enabled: true, count: 20 });
+  const page = app.tabs.get(1);
+  page.inject(); page.inject();
+  assert.equal(page.nodes.size, 1); assert.equal(page.frames.size, 1);
+  await Promise.all([10, 150, 40, 100].map(count => app.send({ type: 'snowtab:update', tabId: 1, count })));
+  assert.equal(page.tick(0).length, 100); assert.equal(app.storage.particleCount, 100);
+  assert.equal(await app.send({ type: 'snowtab:update', tabId: 1, count: 25 }), undefined);
+  assert.equal(app.storage.particleCount, 100);
+  page.nodes.get('snowtab-canvas').remove();
+  assert.equal((await app.send({ type: 'snowtab:get', tabId: 1 })).state.enabled, false);
+  assert.equal(page.frames.size, 0); assert.equal(page.listenerCount(), 0);
+  const protectedPage = await app.send({ type: 'snowtab:get', tabId: 999 });
+  assert.equal(protectedPage.ok, false);
+});
+
+test('popup displays actual state, updates on input, and keeps latest response', async () => {
+  const handlers = {};
+  const elements = Object.fromEntries(['enabled', 'count', 'count-value', 'status'].map(id => [id, {
+    disabled: true, checked: false, value: '20', textContent: '',
+    get valueAsNumber() { return Number(this.value); },
+    addEventListener(event, fn) { handlers[`${id}:${event}`] = fn; },
+  }]));
+  const messages = [];
+  const responses = [];
+  const chrome = {
+    tabs: { async query() { return [{ id: 1 }]; } },
+    runtime: { async sendMessage(message) {
+      messages.push(message);
+      if (message.type === 'snowtab:get') return { ok: true, state: { enabled: true, count: 60 } };
+      return new Promise(resolve => responses.push(resolve));
+    } },
+  };
+  const document = {
+    createElement() { return { relList: { supports: () => true } }; },
+    querySelector(selector) { return elements[selector.slice(1)]; },
+  };
+  runInContext(popupCode, createContext({ document, chrome }));
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  await flush();
+  assert.equal(elements.enabled.checked, true); assert.equal(elements.count.value, '60');
+  assert.equal(elements.enabled.disabled, false);
+  elements.count.value = '10'; handlers['count:input']();
+  assert.equal(elements['count-value'].value, '10');
+  elements.count.value = '150'; handlers['count:input']();
+  responses[1]({ ok: true, state: { enabled: true, count: 150 } }); await flush();
+  responses[0]({ ok: true, state: { enabled: true, count: 10 } }); await flush();
+  assert.equal(elements.count.value, '150');
+  elements.enabled.checked = false; handlers['enabled:change']();
+  assert.equal(messages.at(-1).enabled, false); assert.equal(messages.at(-1).count, 150);
+  responses[2]({ ok: false, error: 'Test failure' }); await flush();
+  assert.equal(elements.enabled.checked, true);
+  assert.equal(elements.count.value, '150');
+  assert.equal(elements.status.textContent, 'Test failure');
+  elements.enabled.checked = false; handlers['enabled:change']();
+  responses[3]({ ok: true, state: { enabled: false, count: 150 } }); await flush();
+  assert.equal(elements.enabled.checked, false);
+  assert.match(elements.status.textContent, /Изключен/);
+});
+
+test('manifest and popup declare only requested permissions and accessible slider bounds', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../dist/manifest.json', import.meta.url), 'utf8'));
+  assert.equal(manifest.version, '0.0.7');
+  assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
+  assert.equal(manifest.action.default_popup, 'popup.html');
+  const html = readFileSync(new URL('../dist/popup.html', import.meta.url), 'utf8');
+  assert.match(html, /min="10" max="150" step="10" value="20"/);
+  assert.match(html, /role="switch"/);
+});

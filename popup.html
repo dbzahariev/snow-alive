@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="bg">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SnowTab</title>
+    <script type="module" src="/src/popup.ts"></script>
+  </head>
+  <body>
+    <main>
+      <header><h1>SnowTab</h1><label class="toggle"><span>Снеговалеж</span><input id="enabled" type="checkbox" role="switch" disabled></label></header>
+      <label class="intensity" for="count">Интензивност <output id="count-value" for="count">20</output></label>
+      <input id="count" type="range" min="10" max="150" step="10" value="20" disabled aria-describedby="range-labels">
+      <div id="range-labels" class="range-labels"><span>10 частици</span><span>150 частици</span></div>
+      <p id="status" role="status">Зареждане…</p>
+    </main>
+  </body>
+</html>
