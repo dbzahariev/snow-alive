@@ -97,7 +97,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
         remove() { nodes.delete(this.id); this.isConnected = false; },
       };
     },
-    documentElement: { append(node) { nodes.set(node.id, node); node.isConnected = true; node.parentElement = this; } },
+    documentElement: { contains(node) { return buttons.includes(node) || videos.includes(node); }, append(node) { nodes.set(node.id, node); node.isConnected = true; node.parentElement = this; } },
   };
   const window = { ...target('window'), innerWidth: 1000, innerHeight: 800, devicePixelRatio: 2 };
   const world = createContext({
@@ -128,7 +128,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     shiftLayout() { for (const observer of shifts) if (observer.connected) observer.callback(); },
     settings(values) { const changes = Object.fromEntries(Object.entries(values).map(([key, newValue]) => [key, { newValue }])); for (const fn of storageListeners) fn(changes, 'local'); },
     storageListenerCount() { return storageListeners.size; },
-    mutate(target = document.documentElement, records = [{ target }]) { for (const observer of mutations) if (observer.connected) observer.callback(records); },
+    mutate(target = document.documentElement, records = [{ type: 'attributes', attributeName: 'style', target }]) { for (const observer of mutations) if (observer.connected) observer.callback(records); },
     flushLayout() { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } },
     inject() { runInContext(code, world); },
     execute(fn, args = []) { return runInContext(`(${fn.toString()})(...${JSON.stringify(args)})`, world); },
@@ -138,7 +138,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
       runInContext(code, world);
       return world.snowTab.update({ enabled: !world.snowTab.getState().enabled, count: 150 });
     },
-    emit(key, event) { for (const fn of events.get(key) ?? []) fn(event ? { type: key.split(':')[1], ...event } : undefined); },
+    emit(key, event) { for (const fn of events.get(key) ?? []) fn({ type: key.split(':')[1], ...event }); },
     listenerCount() { return [...events.values()].reduce((sum, set) => sum + set.size, 0); },
     tick(time) {
       assert.equal(frames.size, 1);

@@ -1,4 +1,5 @@
 import { isVideoSurface } from './media';
+import { createDomCoordinator, type DomCoordinator, type DomBatch } from './dom-coordinator';
 
 interface Sample {
   x: number;
@@ -30,7 +31,7 @@ interface Surface {
 
 const selector = 'button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],a[href],summary';
 const playerSelector = '#movie_player,.html5-video-player,.video-js,.plyr,.jwplayer,[data-player]';
-const thumbnailSelector = 'yt-lockup-view-model,ytd-compact-video-renderer';
+const thumbnailSelector = 'yt-lockup-view-model,ytd-compact-video-renderer,ytd-rich-grid-media,ytd-rich-item-renderer';
 const sampleCount = 33;
 const maxSurfaces = 200;
 
@@ -61,139 +62,136 @@ function createProfile(): number[] {
 const topOf = (sample: Sample) => sample.base - (sample.exposed ? Math.min(sample.depth, sample.ceiling) : 0);
 
 /** Experimental DOM geometry cache; land() and draw() never read the DOM. */
-export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
+export function createButtonSnow(canvas: HTMLCanvasElement, video = false, shared?: DomCoordinator) {
+  const coordinator = shared ?? createDomCoordinator(canvas);
   let surfaces: Surface[] = [];
   let history = new WeakMap<HTMLElement, { samples: Sample[]; profile: number[] }>();
-  let dirty = false;
   let stopped = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let checkTimer = false;
-  let concealed = false;
-  const moving = new Map<EventTarget, Set<string>>();
-  const frames = new Map<Document, MutationObserver>();
-  const observed = new Set<Element>();
-  const checks = new Set<HTMLElement>();
+  let initial = true;
   let candidates: HTMLElement[] = [];
-  const videoGeometry = new Map<HTMLElement, { left: number; right: number; top: number; bottom: number } | null>();
+  const sources = new Set<HTMLElement>();
+  const affected = new Set<HTMLElement>();
+  const cache = new Map<HTMLElement, Surface | null>();
+  const recognized = new WeakMap<HTMLElement, boolean>();
   type Box = { left: number; right: number; top: number; bottom: number };
   let buttonRegions: Box[] = [];
   let exposureAreas: Box[] = [];
   let allExposure = true;
   let decorations = new WeakMap<Element, (Box & { pointerEvents: string; zIndex: string }) | null>();
   const sourceSelector = video ? 'video,iframe,#movie_player,.html5-video-player' : selector;
-  const empty = new Path2D();
-  const hide = () => {
-    if (video && !concealed) { canvas.style.setProperty('visibility', 'hidden', 'important'); concealed = true; }
-  };
-  const observer = new MutationObserver(records => {
-    const relevant = records.filter(record => record.target !== canvas && !canvas.contains(record.target));
-    if (!relevant.length) return;
-    if (video) {
-      const discovery = relevant.some(record =>
-        (record.attributeName === 'src' && (record.target as Element).matches?.(sourceSelector)) ||
-        [...Array.from(record.addedNodes ?? []), ...Array.from(record.removedNodes ?? [])].some(node => (node as Element).matches?.(sourceSelector) ||
-          (node as Element).querySelector?.(sourceSelector)));
-      if (discovery) { dirty = true; hide(); invalidate(false); return; }
-      // Only a video's own box or an ancestor can directly change its geometry.
-      // Thumbnail graphics, tooltips and controls elsewhere are not dependencies.
-      for (const record of relevant) addVideoChecks(record.target);
-      if (checks.size) checkGeometry();
-    } else if (!video && relevant.every(record => record.type === 'attributes' &&
-        ['class', 'style'].includes(record.attributeName ?? '') && history.has(record.target as HTMLElement))) {
-      for (const record of relevant) checks.add(record.target as HTMLElement);
-      scheduleCheck();
-    } else {
-      for (const record of relevant) {
+
+  function discover(node: Node): void {
+    const element = node as HTMLElement;
+    if (element.matches?.(sourceSelector)) sources.add(element);
+    for (const found of element.querySelectorAll?.<HTMLElement>(sourceSelector) ?? []) sources.add(found);
+  }
+  function dependencies(node: Node | null): void {
+    if (!node) return;
+    for (const element of candidates) if (node === element || node.contains?.(element)) affected.add(element);
+  }
+  function read(batch: DomBatch): () => void {
+    if (stopped) return () => {};
+    if (!initial && video && !batch.all && !batch.mutations.length && !batch.resized.size &&
+        batch.events.every(event => ['pointerover', 'pointerout', 'focusin', 'focusout'].includes(event.type))) return () => {};
+    const before = new Set(sources);
+    if (initial || batch.rescan) {
+      sources.clear();
+      for (const element of document.querySelectorAll<HTMLElement>(sourceSelector)) sources.add(element);
+    }
+    for (const record of batch.mutations) {
+      for (const node of record.addedNodes ?? []) discover(node);
+      if (record.type === 'attributes' && ['role', 'type', 'href', 'src', 'class'].includes(record.attributeName ?? '')) {
+        const element = record.target as HTMLElement;
+        if (element.matches?.(sourceSelector)) sources.add(element);
+      }
+    }
+    for (const element of sources) if (!element.isConnected || !element.matches?.(sourceSelector) &&
+        !(video && ['VIDEO', 'IFRAME'].includes(element.tagName))) sources.delete(element);
+    // Normalize VIDEO to its stable player identity, retaining histories during replacement.
+    candidates = video ? [...new Set([...sources].filter(element => {
+      if (!recognized.has(element) || batch.all || batch.events.some(event => event.type === 'load' && event.target === element) ||
+          batch.mutations.some(record => record.target === element && record.attributeName === 'src')) recognized.set(element, isVideoSurface(element));
+      return recognized.get(element);
+    }).map(element =>
+      (element.closest?.(playerSelector) as HTMLElement | null) ?? element))] : [...sources];
+    const live = new Set(candidates);
+    for (const element of cache.keys()) if (!live.has(element)) cache.delete(element);
+    for (const element of candidates) if (!cache.has(element)) affected.add(element);
+    if (video) for (const element of sources) if (!before.has(element)) dependencies((element.closest?.(playerSelector) as HTMLElement | null) ?? element);
+    if (batch.all || initial) { for (const element of candidates) affected.add(element); if (!video) allExposure = true; }
+    for (const target of batch.resized) {
+      if (target === document.documentElement) for (const element of candidates) affected.add(element);
+      else dependencies(target);
+    }
+    for (const record of batch.mutations) {
+      dependencies(record.target);
+      if (!video) {
         const target = record.target as Element;
-        // Player progress, time and hover graphics change during playback. They
-        // do not change button outlines. Keep generic page/overlay invalidation
-        // outside players, and structural/visibility changes inside them.
-        const paintOnly = (target.closest?.(playerSelector) &&
-          ((record.type === 'attributes' && ['class', 'style'].includes(record.attributeName ?? '')) ||
-           (record.type === 'childList' && [...record.addedNodes, ...record.removedNodes]
-             .every(node => node.nodeType === Node.TEXT_NODE)))) ||
-          (target.closest?.(thumbnailSelector) &&
-           ((record.type === 'attributes' && (['class', 'style'].includes(record.attributeName ?? '') ||
-              (target.tagName === 'IMG' && record.attributeName === 'src'))) ||
-            (record.type === 'childList' && [...record.addedNodes, ...record.removedNodes].every(node =>
-              !(node as Element).matches?.(selector) && !(node as Element).querySelector?.(selector)))));
-        if (!paintOnly) {
-          const nodes = [...Array.from(record.addedNodes ?? []), ...Array.from(record.removedNodes ?? [])];
-          const structural = nodes.some(node => (node as Element).matches?.(selector) ||
-            (node as Element).querySelector?.(selector) || (record.removedNodes &&
-              Array.from(record.removedNodes).includes(node) && node.nodeType !== Node.TEXT_NODE));
-          const dependency = candidates.some(element => element === target || target.contains?.(element));
-          const eligibility = record.type === 'attributes' && ['role', 'type', 'href'].includes(record.attributeName ?? '') &&
-            target.matches?.(selector);
-          // A decorative overlay outside the controls only needs hit testing
-          // when its visible bounds change and overlap a possible snow cap.
-          if (eligibility || structural || dependency || decorationAffectsButtons(target) ||
-              Array.from(record.addedNodes ?? []).some(node => node.nodeType !== Node.TEXT_NODE &&
-                decorationAffectsButtons(node as Element))) {
-            for (const change of relevant) {
-              markExposure(change.target);
-              for (const node of change.addedNodes ?? []) if (node.nodeType !== Node.TEXT_NODE) markExposure(node);
-              for (const node of change.removedNodes ?? []) if (node.nodeType !== Node.TEXT_NODE) {
-                const card = (change.target as Element).closest?.(thumbnailSelector);
-                markExposure(card ?? node);
-              }
-            }
-            invalidate(false, true); return;
-          }
-          continue;
-        }
-        for (const element of candidates) {
-          if (element === target || target.contains(element)) checks.add(element);
+        if (target === document.documentElement && record.type === 'attributes') allExposure = true;
+        const decorative = target.closest?.(playerSelector + ',' + thumbnailSelector) &&
+          ((record.type === 'attributes' && ['class', 'style', 'src'].includes(record.attributeName ?? '')) ||
+            (record.type === 'childList' && [...record.addedNodes, ...record.removedNodes].every(node => node.nodeType === Node.TEXT_NODE)));
+        const dependency = candidates.some(element => element === target || target.contains?.(element));
+        if (!decorative && !dependency && (decorationAffectsButtons(target) ||
+            [...record.addedNodes ?? []].some(node => decorationAffectsButtons(node as Element)))) {
+          markExposure(record.target);
+          for (const node of record.addedNodes ?? []) markExposure(node);
+          for (const node of record.removedNodes ?? []) markExposure(target.closest?.(thumbnailSelector) ?? node);
         }
       }
-      if (checks.size) scheduleCheck();
     }
-  });
-  const sizes = new ResizeObserver(() => {
-    if (video) { for (const element of candidates) checks.add(element); checkGeometry(); }
-    else { for (const surface of surfaces) checks.add(surface.element); scheduleCheck(); }
-  });
+    for (const event of batch.events) {
+      const target = event.target as Element | null;
+      if (['resize', 'scroll', 'fullscreenchange', 'loadingdone', 'yt-navigate-finish', 'yt-player-updated'].includes(event.type)) {
+        for (const element of candidates) affected.add(element);
+        allExposure = true;
+      } else if (['pointerover', 'pointerout', 'focusin', 'focusout'].includes(event.type)) {
+        if (!video) { const control = target?.closest?.(selector) as HTMLElement; if (control) affected.add(control); }
+      } else if (event.type === 'load') {
+        // Loads can move layout without changing the player's own style.
+        const card = !video && target?.closest?.(thumbnailSelector);
+        if (card) dependencies(card);
+        else for (const element of candidates) affected.add(element);
+      } else if (event.type === 'geometry-motion' || /^(transition|animation)(end|cancel)$/.test(event.type)) dependencies(target);
+    }
+    if (!video) for (const element of affected) {
+      const old = cache.get(element);
+      if (old && (!element.isConnected || !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) exposureAreas.push(old);
+    }
+    if (!video && allExposure) for (const element of candidates) affected.add(element);
+    if (!video && exposureAreas.length) for (const element of candidates) {
+      const surface = cache.get(element);
+      if (surface && exposureAreas.some(box => box.right > surface.left && box.left < surface.right && box.bottom > surface.top - 6 && box.top < surface.bottom)) affected.add(element);
+    }
+    const topologyChanged = surfaces.some(surface => !live.has(surface.element)) || [...sources].some(element => !before.has(element));
+    const frameReloaded = video && batch.events.some(event => event.type === 'load' && (event.target as Element | null)?.tagName === 'IFRAME');
+    if (!initial && !affected.size && !topologyChanged && !frameReloaded) return () => {};
+    const next = refresh();
+    initial = false; affected.clear(); exposureAreas = []; allExposure = false;
+    return () => { if (!stopped) surfaces = next; };
+  }
 
-  function refresh(): void {
-    timer = undefined;
-    checkTimer = false;
-    if (stopped || document.hidden) return;
+  function refresh(): Surface[] {
     const next: Surface[] = [];
     if (!video) buttonRegions = [];
-    for (const target of moving.keys()) if ((target as Node).isConnected === false) moving.delete(target);
     const viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
-    const allCandidates = Array.from(document.querySelectorAll<HTMLElement>(sourceSelector));
-    // Use the player as identity: YouTube can hide/replace its VIDEO during ads
-    // and SPA navigation while the same player and controls remain visible.
-    candidates = video ? [...new Set(allCandidates.filter(isVideoSurface).map(element =>
-      (element.closest?.(playerSelector) as HTMLElement | null) ?? element))] : allCandidates;
-    if (video) videoGeometry.clear();
     if (video) {
-      const live = new Set<Document>();
-      for (const element of allCandidates) {
-        if (element.tagName !== 'IFRAME') continue;
-        try {
-          const doc = (element as HTMLIFrameElement).contentDocument;
-          if (!doc?.documentElement) continue;
-          live.add(doc);
-          if (!frames.has(doc)) {
-            let recognized = isVideoSurface(element);
-            const inner = new MutationObserver(() => {
-              const next = isVideoSurface(element);
-              if (next !== recognized) { recognized = next; dirty = true; hide(); invalidate(false); }
-            });
-            inner.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
-            frames.set(doc, inner);
-          }
-        } catch { /* Cross-origin frames are protected using the outer rectangle. */ }
+      const documents: Document[] = [];
+      for (const element of sources) if (element.tagName === 'IFRAME') {
+        try { const doc = (element as HTMLIFrameElement).contentDocument; if (doc?.documentElement) documents.push(doc); } catch { /* Cross origin: outer bounds only. */ }
       }
-      for (const [doc, observer] of frames) if (!live.has(doc)) { observer.disconnect(); frames.delete(doc); }
+      coordinator.watchFrames(documents);
     }
     for (const element of candidates) {
       if (!video && next.length >= maxSurfaces) break;
+      const previousSurface = cache.get(element);
+      if (!affected.has(element) && cache.has(element)) {
+        if (previousSurface) { next.push(previousSurface); if (!video) buttonRegions.push(previousSurface); }
+        continue;
+      }
+      cache.set(element, null);
       if (!element.isConnected || element === canvas ||
           !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
-        if (video) videoGeometry.set(element, null);
         continue;
       }
       const style = getComputedStyle(element);
@@ -208,7 +206,6 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
       }
       const boxElement = video ? (element.closest?.(playerSelector) as HTMLElement | null) ?? element : element;
       const rect = boxElement.getBoundingClientRect();
-      if (video) videoGeometry.set(element, { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
       if (rect.width < 8 || rect.height < 8 || (!video && rect.height > 200) || rect.top >= viewportHeight ||
           rect.bottom <= 0 || rect.right <= 0 || rect.left >= viewportWidth) continue;
       let clipLeft = 0, clipRight = viewportWidth, clipTop = 0, clipBottom = viewportHeight;
@@ -233,7 +230,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
       if (!video) buttonRegions.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
       const scaleX = rect.width / (element.offsetWidth || rect.width);
       const scaleY = rect.height / (element.offsetHeight || rect.height);
-      const cornerValues = [style.borderTopLeftRadius, style.borderTopRightRadius,
+      const cornerValues = video ? ['0px', '0px', '0px', '0px'] : [style.borderTopLeftRadius, style.borderTopRightRadius,
         style.borderBottomRightRadius, style.borderBottomLeftRadius];
       const radii = cornerValues
         .map(value => corner(value, rect.width, rect.height, scaleX, scaleY));
@@ -243,12 +240,14 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
         rect.height / ((tl.y + bl.y) || 1), rect.height / ((tr.y + br.y) || 1));
       for (const radius of radii) { radius.x *= factor; radius.y *= factor; }
       const previous = history.get(element);
-      const previousSurface = surfaces.find(surface => surface.element === element);
       const clip = [clipLeft, clipRight, clipTop, clipBottom].join('|');
-      const resample = video || allExposure || !previousSurface || previousSurface.left !== rect.left ||
+      const resample = allExposure || !previousSurface || previousSurface.left !== rect.left ||
         previousSurface.right !== rect.right || previousSurface.top !== rect.top || previousSurface.bottom !== rect.bottom ||
         previousSurface.corners !== cornerValues.join('|') || previousSurface.clip !== clip ||
         exposureAreas.some(box => box.right > rect.left && box.left < rect.right && box.bottom > rect.top - 6 && box.top < rect.bottom);
+      if (!resample && previousSurface && previousSurface.viewportWidth === viewportWidth && previousSurface.viewportHeight === viewportHeight) {
+        cache.set(element, previousSurface); next.push(previousSurface); continue;
+      }
       const profile = previous?.profile ?? createProfile();
       const samples = previous?.samples ?? Array.from({ length: sampleCount }, () =>
         ({ x: 0, base: 0, ceiling: 0, target: 0, depth: 0, exposed: false }));
@@ -272,9 +271,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
         sample.exposed = exposed;
         visible ||= exposed;
       }
-      if (!visible && !video) continue;
       history.set(element, { samples, profile });
-      let outside = video && previousSurface && previousSurface.left === rect.left && previousSurface.right === rect.right &&
+      let outside = previousSurface && previousSurface.corners === cornerValues.join('|') && previousSurface.left === rect.left && previousSurface.right === rect.right &&
         previousSurface.top === rect.top && previousSurface.bottom === rect.bottom &&
         previousSurface.viewportWidth === viewportWidth && previousSurface.viewportHeight === viewportHeight
         ? previousSurface.outside : undefined;
@@ -285,83 +283,22 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
       }
       const bounds = new Path2D();
       bounds.rect(clipLeft, clipTop, Math.max(0, clipRight - clipLeft), Math.max(0, clipBottom - clipTop));
-      next.push({ element, boxElement, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
-        samples, profile, outside, bounds, masks: [], corners: cornerValues.join('|'), viewportWidth, viewportHeight, clip });
+      const unchanged = previousSurface && previousSurface.left === rect.left && previousSurface.right === rect.right &&
+        previousSurface.top === rect.top && previousSurface.bottom === rect.bottom && previousSurface.clip === clip &&
+        previousSurface.corners === cornerValues.join('|') && previousSurface.viewportWidth === viewportWidth && previousSurface.viewportHeight === viewportHeight;
+      const surface: Surface = unchanged ? previousSurface : { element, boxElement, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+        samples, profile, outside, bounds, masks: [], corners: cornerValues.join('|'), viewportWidth, viewportHeight, clip };
+      if (resample) surface.settled = undefined;
+      cache.set(element, surface); next.push(surface);
     }
-    const nextObserved = new Set<Element>([document.documentElement, ...next.flatMap(surface => [surface.element, surface.boxElement])]);
-    for (const element of observed) if (!nextObserved.has(element)) { sizes.unobserve(element); observed.delete(element); }
-    for (const element of nextObserved) if (!observed.has(element)) { sizes.observe(element); observed.add(element); }
+    const changed = next.length !== surfaces.length || next.some(surface => !surfaces.includes(surface));
+    if (!changed) return surfaces;
     for (const surface of next) {
       // Intersect exterior masks to protect both this button and nearby controls.
       surface.masks = next.filter(other => other.right >= surface.left && other.left <= surface.right &&
         other.bottom >= surface.top - 6 && other.top <= surface.bottom).map(other => other.outside);
     }
-    surfaces = next.sort((a, b) => a.top - b.top);
-    exposureAreas = []; allExposure = false;
-    dirty = false;
-  }
-
-  function invalidate(spatial = true, localExposure = false): void {
-    if (stopped) return;
-    if (video && !candidates.length && !surfaces.length) spatial = false;
-    dirty ||= spatial;
-    if (!video && !localExposure) allExposure = true;
-    if (spatial) hide();
-    if (timer !== undefined && checkTimer) { clearTimeout(timer); timer = undefined; checkTimer = false; }
-    if (timer === undefined && !document.hidden) timer = setTimeout(refresh, 80);
-  }
-
-  function checkGeometry(): void {
-    let changed = false;
-    for (const element of checks) {
-      const surface = surfaces.find(item => item.element === element);
-      if (!element.isConnected || !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
-        if (!video && surface) exposureAreas.push(surface);
-        changed ||= video ? !!videoGeometry.get(element) : !!surface;
-        continue;
-      }
-      const rect = (surface?.boxElement ?? element).getBoundingClientRect();
-      if (video) {
-        // Cache even invisible/offscreen/clipped candidates: absence of a drawn
-        // surface does not mean that unchanged geometry needs a new mask.
-        const previous = videoGeometry.get(element);
-        changed ||= !previous || Math.abs(rect.left - previous.left) > 0.5 || Math.abs(rect.right - previous.right) > 0.5 ||
-          Math.abs(rect.top - previous.top) > 0.5 || Math.abs(rect.bottom - previous.bottom) > 0.5;
-        continue; // Video masks are rectangular; hover radius/colour is irrelevant.
-      }
-      const style = getComputedStyle(element);
-      if (!video && !surface) {
-        // Missing surfaces can be hidden/offscreen or plain inline links. They
-        // must not force a full hit-test pass on every player class change.
-        if (rect.width < 8 || rect.height < 8 || rect.height > 200 || rect.top >= window.innerHeight ||
-            rect.bottom <= 0 || rect.right <= 0 || rect.left >= window.innerWidth) continue;
-        if (element.matches('a[href]') && element.getAttribute('role') !== 'button' &&
-            (style.display === 'inline' ||
-             (style.backgroundColor === 'rgba(0, 0, 0, 0)' && parseFloat(style.borderTopWidth) === 0))) continue;
-      }
-      const corners = [style.borderTopLeftRadius, style.borderTopRightRadius,
-        style.borderBottomRightRadius, style.borderBottomLeftRadius].join('|');
-      const moved = !surface || Math.abs(rect.left - surface.left) > 0.5 || Math.abs(rect.right - surface.right) > 0.5 ||
-        Math.abs(rect.top - surface.top) > 0.5 || Math.abs(rect.bottom - surface.bottom) > 0.5 || corners !== surface.corners;
-      if (moved) { if (surface) exposureAreas.push(surface); exposureAreas.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }); }
-      changed ||= moved;
-    }
-    checks.clear();
-    if (changed) invalidate(video, !video);
-  }
-
-  function scheduleCheck(): void {
-    if (timer !== undefined || document.hidden || stopped) return;
-    checkTimer = true;
-    timer = setTimeout(() => { timer = undefined; checkTimer = false; checkGeometry(); }, 80);
-  }
-
-  function addVideoChecks(target: EventTarget | null, includeChildren = false): void {
-    const node = target as Node | null;
-    if (!node) return;
-    for (const element of candidates) {
-      if (element === node || node.contains?.(element) || (includeChildren && element.contains(node))) checks.add(element);
-    }
+    return next.sort((a, b) => a.top - b.top);
   }
 
   function decorationAffectsButtons(element: Element): boolean {
@@ -394,99 +331,16 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     } else allExposure = true;
   }
 
-  function visual(event: Event): void {
-    if (video && event?.target && /^(transition|animation)(end|cancel)$/.test(event.type)) {
-      const active = moving.get(event.target);
-      active?.delete(motionKey(event));
-      if (active && !active.size) moving.delete(event.target);
-      if (active) invalidate(true);
-    }
-    if (video) addVideoChecks(event?.target ?? null, true);
-    else {
-      const element = (event?.target as Element | undefined)?.closest?.(selector) as HTMLElement | null;
-      if (element && history.has(element)) checks.add(element);
-    }
-    if (checks.size) scheduleCheck();
-  }
-
-  function motionKey(event: Event): string {
-    return event.type.startsWith('animation') ? `a:${(event as AnimationEvent).animationName}` :
-      `t:${(event as TransitionEvent).propertyName}`;
-  }
-
-  function motion(event: Event): void {
-    const target = event.target as Element | null;
-    if (event.type === 'transitionrun' &&
-        !/^(transform|translate|scale|rotate|left|right|top|bottom|width|height|min-|max-|inset|margin|padding|border.*width|flex|grid|gap|font|line-height)/
-          .test((event as TransitionEvent).propertyName)) return;
-    if (video && target && candidates.some(element => element === target || target.contains?.(element))) {
-      if (!moving.has(target)) moving.set(target, new Set());
-      moving.get(target)!.add(motionKey(event)); invalidate(true);
-    }
-  }
-
-  const spatial = () => invalidate(true);
-  const layout = (event: Event) => {
-    if (!video) {
-      const card = (event.target as Element | null)?.closest?.(thumbnailSelector);
-      if (!card) { invalidate(false); return; }
-      for (const element of candidates) if (card.contains(element)) checks.add(element);
-      if (checks.size) scheduleCheck();
-      return;
-    }
-    // Image loads during thumbnail hover can leave the player completely still.
-    // Compare cached boxes instead of hiding the entire snow layer for 80 ms.
-    // A reloaded iframe needs rediscovery (its inner document may have changed).
-    if ((event.target as Element | null)?.tagName === 'IFRAME') { dirty = true; hide(); invalidate(false); return; }
-    for (const element of candidates) checks.add(element);
-    checkGeometry();
-  };
-  let shifts: PerformanceObserver | undefined;
-  if (typeof PerformanceObserver !== 'undefined') {
-    try {
-      shifts = new PerformanceObserver(() => {
-        for (const element of candidates) checks.add(element);
-        if (video) checkGeometry();
-        else scheduleCheck();
-      });
-      shifts.observe({ type: 'layout-shift' });
-    } catch { shifts?.disconnect(); shifts = undefined; }
-  }
-
-  function visibility(): void {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-    if (document.hidden) dirty = true;
-    else refresh();
-  }
-
-  const events = ['transitionend', 'transitioncancel', 'animationend', 'animationcancel', 'pointerover', 'pointerout', 'focusin', 'focusout'] as const;
-  for (const event of events) document.addEventListener(event, visual, { capture: true, passive: true });
-  document.addEventListener('scroll', spatial, { capture: true, passive: true });
-  document.addEventListener('load', layout, true);
-  document.addEventListener('fullscreenchange', spatial);
-  if (video) {
-    document.addEventListener('transitionrun', motion, true);
-    document.addEventListener('animationstart', motion, true);
-    document.addEventListener('yt-navigate-finish', spatial);
-    document.addEventListener('yt-player-updated', spatial);
-  }
-  window.addEventListener('resize', spatial);
-  document.addEventListener('visibilitychange', visibility);
-  document.fonts?.addEventListener('loadingdone', layout);
-  observer.observe(document.documentElement, { subtree: true, childList: true, characterData: true,
-    attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'aria-expanded', 'role', 'type', 'href', 'src', 'open'] });
-  if (!document.hidden) refresh();
+  const unsubscribe = coordinator.subscribe({ read, video, targets: () => surfaces.flatMap(surface => [surface.element, surface.boxElement]) });
+  if (!shared) coordinator.flush();
 
   return {
     protect(ctx: CanvasRenderingContext2D): void {
       if (!video) return;
-      if (dirty || moving.size) { ctx.clip(empty); hide(); return; }
       for (const surface of surfaces) ctx.clip(surface.outside, 'evenodd');
-      if (concealed) { canvas.style.removeProperty('visibility'); concealed = false; }
     },
     land(previousBottom: number, bottom: number, x: number, radius: number): boolean {
-      if (dirty || stopped) return false;
+      if (stopped) return false;
       let landing: Surface | undefined;
       let landingY = Infinity;
       for (const surface of surfaces) {
@@ -511,7 +365,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
       return true;
     },
     draw(ctx: CanvasRenderingContext2D, seconds: number): void {
-      if (dirty || stopped) return;
+      if (stopped) return;
       const blend = 1 - Math.exp(-seconds * 3);
       for (const surface of surfaces) {
         let visible = false, settled = true;
@@ -546,33 +400,12 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false) {
     },
     stop(): void {
       stopped = true;
-      if (timer !== undefined) clearTimeout(timer);
-      timer = undefined;
-      observer.disconnect();
-      sizes.disconnect();
-      shifts?.disconnect();
-      for (const observer of frames.values()) observer.disconnect();
-      frames.clear();
-      observed.clear();
+      unsubscribe();
+      if (video) coordinator.watchFrames([]);
+      if (!shared) coordinator.stop();
+      sources.clear(); affected.clear(); cache.clear(); candidates = [];
       history = new WeakMap();
-      checks.clear(); candidates = [];
-      videoGeometry.clear();
       buttonRegions = []; exposureAreas = []; decorations = new WeakMap();
-      moving.clear();
-      if (concealed) canvas.style.removeProperty('visibility');
-      for (const event of events) document.removeEventListener(event, visual, true);
-      document.removeEventListener('scroll', spatial, true);
-      document.removeEventListener('load', layout, true);
-      document.removeEventListener('fullscreenchange', spatial);
-      if (video) {
-        document.removeEventListener('transitionrun', motion, true);
-        document.removeEventListener('animationstart', motion, true);
-        document.removeEventListener('yt-navigate-finish', spatial);
-        document.removeEventListener('yt-player-updated', spatial);
-      }
-      window.removeEventListener('resize', spatial);
-      document.removeEventListener('visibilitychange', visibility);
-      document.fonts?.removeEventListener('loadingdone', layout);
       surfaces = [];
     },
   };

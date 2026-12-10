@@ -11,6 +11,7 @@
 }
 
 import { createButtonSnow } from './button-snow';
+import { createDomCoordinator } from './dom-coordinator';
 import type { SnowOptions } from './contracts';
 
 export interface SnowEngine {
@@ -31,8 +32,9 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
   let fullscreenSnow = options.fullscreenSnow;
   let fullscreenPaused = false;
   let popover = false;
-  let buttons = options.buttonSnow ? createButtonSnow(canvas) : undefined;
-  let video = options.videoProtection ? createButtonSnow(canvas, true) : undefined;
+  const dom = createDomCoordinator(canvas);
+  let buttons = options.buttonSnow ? createButtonSnow(canvas, false, dom) : undefined;
+  let video = options.videoProtection ? createButtonSnow(canvas, true, dom) : undefined;
   let width = window.innerWidth;
   let height = window.innerHeight;
   let pixelRatio = 0;
@@ -201,6 +203,7 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
       (6 / 0.31) * (windCosFast - nextWindCosFast);
     windCosSlow = nextWindCosSlow;
     windCosFast = nextWindCosFast;
+    dom.flush(); // Dirty geometry only; all reads finish before drawing.
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     video?.protect(ctx);
@@ -284,6 +287,7 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
   }
 
   resize();
+  dom.flush();
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', updateVisibility);
   document.addEventListener('fullscreenchange', placeCanvas);
@@ -292,11 +296,14 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
   return {
     setParticleCount,
     setOptions(next) {
-      if (fullscreenSnow !== next.fullscreenSnow) { fullscreenSnow = next.fullscreenSnow; placeCanvas(); }
+      if (fullscreenSnow !== next.fullscreenSnow) {
+        fullscreenSnow = next.fullscreenSnow;
+        if (document.fullscreenElement) placeCanvas();
+      }
       if (!next.buttonSnow && buttons) { buttons.stop(); buttons = undefined; }
-      else if (next.buttonSnow && !buttons) buttons = createButtonSnow(canvas);
+      else if (next.buttonSnow && !buttons) buttons = createButtonSnow(canvas, false, dom);
       if (!next.videoProtection && video) { video.stop(); video = undefined; }
-      else if (next.videoProtection && !video) video = createButtonSnow(canvas, true);
+      else if (next.videoProtection && !video) video = createButtonSnow(canvas, true, dom);
     },
     getTargetParticleCount: () => targetCount,
     stop() {
@@ -305,6 +312,7 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
       previousTime = undefined;
       spawnElapsed = 0;
       buttons?.stop(); video?.stop();
+      dom.stop();
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', updateVisibility);
       document.removeEventListener('fullscreenchange', placeCanvas);

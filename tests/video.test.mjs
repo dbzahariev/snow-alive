@@ -36,7 +36,7 @@ test('video masks cover the complete player including controls and preserve top-
   assert.deepEqual(page.domReads(), reads);
   videos[0].rect.top += 50;
   page.emit('document:scroll');
-  assert.equal(page.nodes.get('media-test').style.getPropertyValue('visibility'), 'hidden');
+  assert.equal(page.nodes.get('media-test').style.getPropertyValue('visibility'), '');
   page.flushLayout(); ctx.clearRect(); snow.protect(ctx); snow.draw(ctx, 0);
   page.paths().at(-1).forEach(([x, y], i) => { assert.equal(x, original[i][0]); assert.ok(Math.abs(y - original[i][1] - 50) < 1e-8); });
   page.document.fullscreenElement = videos[0]; page.emit('document:fullscreenchange'); page.flushLayout();
@@ -56,15 +56,15 @@ test('partially scrolled video remains masked; CSS motion stays protected until 
   assert.equal(page.clips()[0].path.rounded[1], -100);
   page.emit('document:transitionrun', { target: video, propertyName: 'left' }); page.flushLayout();
   ctx.clearRect(); snow.protect(ctx);
-  assert.equal(page.clips()[0].path.rounded, undefined);
+  assert.ok(page.clips()[0].path.rounded, 'motion retains a local video mask');
   page.emit('document:transitionrun', { target: video, propertyName: 'top' });
   page.emit('document:pointerover', { target: video }); page.flushLayout();
   ctx.clearRect(); snow.protect(ctx);
-  assert.equal(page.clips()[0].path.rounded, undefined, 'hover must not prematurely finish video motion');
+  assert.ok(page.clips()[0].path.rounded, 'hover must not hide the full Canvas');
   video.rect.top = 200;
   page.emit('document:transitionend', { target: video, propertyName: 'left' }); page.flushLayout();
   ctx.clearRect(); snow.protect(ctx);
-  assert.equal(page.clips()[0].path.rounded, undefined, 'other active transitions must stay protected');
+  assert.equal(page.clips()[0].path.rounded[1], 200, 'moving geometry is committed without hiding Canvas');
   page.emit('document:transitioncancel', { target: video, propertyName: 'top' }); page.flushLayout();
   ctx.clearRect(); snow.protect(ctx);
   assert.equal(page.clips()[0].path.rounded[1], 200);
@@ -221,7 +221,7 @@ test('thumbnail image loads and resize notifications retain a stationary video m
   // An image load which actually shifts the player must still invalidate it.
   videos[0].rect.top += 40;
   page.emit('document:load', { target: { tagName: 'IMG' } });
-  assert.equal(page.nodes.get('media-test').style.getPropertyValue('visibility'), 'hidden');
+  assert.equal(page.nodes.get('media-test').style.getPropertyValue('visibility'), '');
   page.flushLayout(); ctx.clearRect(); snow.protect(ctx); snow.draw(ctx, 0);
   assert.notEqual(page.clips()[0].path, mask);
   page.paths().at(-1).forEach(([x, y], i) => { assert.equal(x, drift[i][0]); assert.ok(Math.abs(y - drift[i][1] - 40) < 1e-8); });
@@ -278,8 +278,25 @@ test('video discovery, removal and iframe reload retain unchanged masks and prot
   page.flushLayout(); ctx.clearRect(); snow.protect(ctx);
   assert.equal(page.clips().length, 1); assert.equal(page.clips()[0].path, original);
   const frame = media({ tagName: 'IFRAME', left: 600, src: 'https://www.youtube.com/embed/example' });
-  videos.push(frame); page.emit('document:load', { target: frame });
+  videos.push(frame); frame.matches = selector => selector.includes('iframe'); page.mutate(page.document.documentElement, [{type:'childList',target:page.document.documentElement,addedNodes:[frame],removedNodes:[]}]); page.emit('document:load', { target: frame });
   page.flushLayout(); ctx.clearRect(); snow.protect(ctx);
   assert.equal(page.clips().length, 2); assert.equal(page.clips()[0].path, original);
   snow.stop(); assert.equal(page.listenerCount(), 0); assert.equal(page.pendingLayout(), 0);
+});
+
+test('a same-origin iframe reload with no video keeps discovery alive for a later dynamic video', () => {
+  const frame = media({ tagName: 'IFRAME', src: '/player' });
+  let present = false;
+  frame.contentDocument = { documentElement: {}, querySelector: () => present ? {} : null };
+  const { page, snow, ctx } = setup([frame]);
+  frame.contentDocument = { documentElement: {}, querySelector: () => present ? {} : null };
+  page.emit('document:load', { target: frame }); page.flushLayout();
+  const observers = page.observers().mutations;
+  assert.equal(observers.length, 3, 'main document, old frame and replacement frame');
+  assert.equal(observers[1].connected, false);
+  assert.equal(observers[2].connected, true);
+  present = true; observers[2].callback([]); page.flushLayout();
+  ctx.clearRect(); snow.protect(ctx);
+  assert.equal(page.clips().length, 1);
+  snow.stop(); assert.ok(observers.every(observer => !observer.connected));
 });
