@@ -1,3 +1,14 @@
+// Serializable geometry only: no Canvas context or raster drawing on the page thread.
+class GeometryPath {
+ commands: [string, unknown[]][] = [];
+ rect(...args: unknown[]) { this.commands.push(['rect', args]); }
+ roundRect(...args: unknown[]) { this.commands.push(['roundRect', args]); }
+}
+let nextIdentity = 0;
+const identities = new WeakMap<HTMLElement, number>();
+function identity(element: HTMLElement): number {
+ let id = identities.get(element); if (id === undefined) { id = ++nextIdentity; identities.set(element, id); } return id;
+}
 import { isVideoSurface } from './media';
 import { createDomCoordinator, type DomCoordinator, type DomBatch } from './dom-coordinator';
 
@@ -67,6 +78,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
   let surfaces: Surface[] = [];
   let history = new WeakMap<HTMLElement, { samples: Sample[]; profile: number[] }>();
   let stopped = false;
+  let revision = 0;
   let initial = true;
   let candidates: HTMLElement[] = [];
   const sources = new Set<HTMLElement>();
@@ -170,7 +182,7 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
     if (!initial && !affected.size && !topologyChanged && !frameReloaded) return () => {};
     const next = refresh();
     initial = false; affected.clear(); exposureAreas = []; allExposure = false;
-    return () => { if (!stopped) surfaces = next; };
+    return () => { if (!stopped) { surfaces = next; revision++; } };
   }
 
   function refresh(): Surface[] {
@@ -284,11 +296,11 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
         previousSurface.viewportWidth === viewportWidth && previousSurface.viewportHeight === viewportHeight
         ? previousSurface.outside : undefined;
       if (!outside) {
-        outside = new Path2D();
+        outside = new GeometryPath() as unknown as Path2D;
         outside.rect(0, 0, viewportWidth, viewportHeight);
         outside.roundRect(rect.left, rect.top, rect.width, rect.height, radii);
       }
-      const bounds = new Path2D();
+      const bounds = new GeometryPath() as unknown as Path2D;
       bounds.rect(clipLeft, clipTop, Math.max(0, clipRight - clipLeft), Math.max(0, clipBottom - clipTop));
       const unchanged = previousSurface && previousSurface.left === rect.left && previousSurface.right === rect.right &&
         previousSurface.top === rect.top && previousSurface.bottom === rect.bottom && previousSurface.clip === clip &&
@@ -342,68 +354,15 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
   if (!shared) coordinator.flush();
 
   return {
-    protect(ctx: CanvasRenderingContext2D): void {
-      if (!video) return;
-      for (const surface of surfaces) ctx.clip(surface.outside, 'evenodd');
-    },
-    land(previousBottom: number, bottom: number, x: number, radius: number): boolean {
-      if (stopped) return false;
-      let landing: Surface | undefined;
-      let landingY = Infinity;
-      for (const surface of surfaces) {
-        if (surface.top - 6 > bottom) break;
-        if (x <= surface.left || x >= surface.right || previousBottom > surface.bottom) continue;
-        const position = (x - surface.left) / (surface.right - surface.left) * (sampleCount - 1);
-        // A point just inside the right edge can round to the last sample.
-        const left = Math.min(sampleCount - 2, Math.floor(position)), fraction = position - left;
-        const a = surface.samples[left], b = surface.samples[left + 1];
-        if (!a.exposed || !b.exposed || a.ceiling <= 0 || b.ceiling <= 0) continue;
-        const y = (a.base - Math.min(a.depth, a.ceiling)) * (1 - fraction) +
-          (b.base - Math.min(b.depth, b.ceiling)) * fraction;
-        if (previousBottom <= y && bottom >= y && y < landingY) { landing = surface; landingY = y; }
-      }
-      if (!landing) return false;
-      for (const sample of landing.samples) {
-        if (sample.ceiling <= 0 || sample.ceiling - sample.target < 0.000001) continue;
-        const distance = (sample.x - x) / Math.min(28, Math.max(8, (landing.right - landing.left) * 0.16));
-        sample.target += (0.12 + radius * 0.05) * Math.exp(-distance * distance / 2) * (1 - sample.target / sample.ceiling);
-      }
-      landing.settled = undefined;
-      return true;
-    },
-    draw(ctx: CanvasRenderingContext2D, seconds: number): void {
-      if (stopped) return;
-      const blend = 1 - Math.exp(-seconds * 3);
-      for (const surface of surfaces) {
-        let visible = false, settled = true;
-        for (const sample of surface.samples) {
-          sample.depth += (sample.target - sample.depth) * blend;
-          visible ||= sample.exposed && sample.depth > 0.000001;
-          if (sample.target - sample.depth > 0.000001) settled = false;
-        }
-        if (!visible) continue;
-        ctx.save();
-        ctx.clip(surface.bounds);
-        for (const mask of surface.masks) ctx.clip(mask, 'evenodd');
-        if (surface.settled) ctx.fill(surface.settled);
-        else {
-          const path = settled ? new Path2D() : ctx;
-          if (!settled) ctx.beginPath();
-          const samples = surface.samples;
-          path.moveTo(samples[0].x, topOf(samples[0]));
-          for (let i = 1; i < samples.length; i++) {
-            const a = samples[i - 1], b = samples[i];
-            path.quadraticCurveTo(a.x, topOf(a), (a.x + b.x) / 2, (topOf(a) + topOf(b)) / 2);
-          }
-          const last = samples[samples.length - 1];
-          path.lineTo(last.x, topOf(last));
-          for (let i = samples.length - 1; i >= 0; i--) path.lineTo(samples[i].x, samples[i].base);
-          path.closePath();
-          if (settled) { surface.settled = path as Path2D; ctx.fill(surface.settled); }
-          else ctx.fill();
-        }
-        ctx.restore();
-      }
+    revision: () => revision,
+    snapshot() {
+      return surfaces.map(surface => ({
+        id: identity(surface.element), left: surface.left, right: surface.right, top: surface.top, bottom: surface.bottom,
+        samples: surface.samples.map(sample => ({ ...sample })),
+        outside: (surface.outside as unknown as GeometryPath).commands,
+        bounds: (surface.bounds as unknown as GeometryPath).commands,
+        masks: surface.masks.map(mask => (mask as unknown as GeometryPath).commands),
+      }));
     },
     stop(): void {
       stopped = true;

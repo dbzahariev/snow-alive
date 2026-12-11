@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { surfaceCode as moduleCode } from './helpers/surface-module.mjs';
+import { combinedSurfaceCode as moduleCode } from './helpers/surface-module.mjs';
 import { tab } from './helpers/tab.mjs';
 
 function button({ left = 100, top = 120, width = 160, height = 36, radius = '18px', tag = 'button' } = {}) {

@@ -10,33 +10,24 @@
   swayOffset: number;
 }
 
-import { createButtonSnow } from './button-snow';
-import { createDomCoordinator } from './dom-coordinator';
-import type { SnowOptions } from './contracts';
+import { createSurfaceRenderer } from './surface-renderer';
+import type { Command } from './worker-protocol';
 
-export interface SnowEngine {
-  stop(): void;
-  setParticleCount(count: number): void;
-  getTargetParticleCount(): number;
-  setOptions(options: SnowOptions): void;
-}
 
-export function startSnow(canvas: HTMLCanvasElement, count = 20,
-  options: SnowOptions = { buttonSnow: true, videoProtection: true, fullscreenSnow: false }): SnowEngine | undefined {
+
+function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'init'}>) {
+  const count = initial.count;
+  let viewport = {width:initial.width, height:initial.height, ratio:initial.ratio};
   const context = canvas.getContext('2d');
   if (!context) {
-    canvas.remove();
+    throw new Error("OffscreenCanvas 2D unavailable");
     return;
   }
   const ctx = context;
-  let fullscreenSnow = options.fullscreenSnow;
-  let fullscreenPaused = false;
-  let popover = false;
-  const dom = createDomCoordinator(canvas);
-  let buttons = options.buttonSnow ? createButtonSnow(canvas, false, dom) : undefined;
-  let video = options.videoProtection ? createButtonSnow(canvas, true, dom) : undefined;
-  let width = window.innerWidth;
-  let height = window.innerHeight;
+  const buttons = createSurfaceRenderer();
+  const video = createSurfaceRenderer(true);
+  let width = viewport.width;
+  let height = viewport.height;
   let pixelRatio = 0;
   let frameId: number | undefined;
   let previousTime: number | undefined;
@@ -44,6 +35,7 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
   const timingTolerance = 0.000001; // Floating-point noise in rAF timestamps only.
   const maximumGap = 100; // Keep the existing 100 ms boundary for normal delta time.
   let elapsed = 0;
+  let renderedFrames = 0;
   let windCosSlow = 1;
   let windCosFast = 1;
   let settledCover: Path2D | undefined;
@@ -150,17 +142,15 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
   });
 
   function resize(): void {
-    const ratio = window.devicePixelRatio || 1;
-    if (width === window.innerWidth && height === window.innerHeight && pixelRatio === ratio) return;
+    const ratio = viewport.ratio;
+    if (width === viewport.width && height === viewport.height && pixelRatio === ratio) return;
     const oldWidth = width;
     const oldHeight = height;
-    width = window.innerWidth;
-    height = window.innerHeight;
+    width = viewport.width;
+    height = viewport.height;
     pixelRatio = ratio;
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
-    canvas.style.setProperty('width', `${width}px`, 'important');
-    canvas.style.setProperty('height', `${height}px`, 'important');
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     settledCover = undefined;
     for (let i = 0; i < snow.length; i++) snow[i].x = i / (snow.length - 1) * width;
@@ -203,7 +193,7 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
       (6 / 0.31) * (windCosFast - nextWindCosFast);
     windCosSlow = nextWindCosSlow;
     windCosFast = nextWindCosFast;
-    dom.flush(); // Dirty geometry only; all reads finish before drawing.
+    renderedFrames++;
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     video?.protect(ctx);
@@ -259,51 +249,23 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
     frameId = requestAnimationFrame(animate);
   }
 
-  function updateVisibility(): void {
+  function updateVisibility(visible: boolean): void {
     if (frameId !== undefined) cancelAnimationFrame(frameId);
-    frameId = undefined;
-    previousTime = undefined;
-    if (!document.hidden && !fullscreenPaused) frameId = requestAnimationFrame(animate);
+    frameId = undefined; previousTime = undefined;
+    if (visible) frameId = requestAnimationFrame(animate);
   }
-
-  function placeCanvas(): void {
-    const fullscreen = document.fullscreenElement;
-    fullscreenPaused = !!fullscreen && !fullscreenSnow;
-    canvas.style.setProperty('display', fullscreenPaused ? 'none' : 'block', 'important');
-    if (popover) { canvas.hidePopover(); canvas.removeAttribute('popover'); popover = false; }
-    // Container fullscreen paints children in its top layer; reuse this Canvas.
-    const container = fullscreen && fullscreenSnow && !['VIDEO', 'IFRAME'].includes(fullscreen.tagName)
-      ? fullscreen : document.documentElement;
-    if (canvas.parentElement !== container) container.append(canvas);
-    // Replaced native VIDEO/IFRAME elements cannot paint children. A manual,
-    // non-modal popover puts this same pointer-transparent Canvas above them.
-    if (fullscreen && fullscreenSnow && ['VIDEO', 'IFRAME'].includes(fullscreen.tagName)) {
-      canvas.setAttribute('popover', 'manual');
-      canvas.showPopover();
-      popover = true;
-    }
-    resize();
-    updateVisibility();
-  }
-
   resize();
-  dom.flush();
-  window.addEventListener('resize', resize);
-  document.addEventListener('visibilitychange', updateVisibility);
-  document.addEventListener('fullscreenchange', placeCanvas);
-  placeCanvas();
-
+  updateVisibility(initial.visible);
   return {
+    inspect: () => ({renderedFrames, particles:flakes.length, targetCount, elapsed,
+      thread: self.constructor.name, context:ctx.constructor.name, width:canvas.width, height:canvas.height,
+      running:frameId !== undefined}),
     setParticleCount,
-    setOptions(next) {
-      if (fullscreenSnow !== next.fullscreenSnow) {
-        fullscreenSnow = next.fullscreenSnow;
-        if (document.fullscreenElement) placeCanvas();
-      }
-      if (!next.buttonSnow && buttons) { buttons.stop(); buttons = undefined; }
-      else if (next.buttonSnow && !buttons) buttons = createButtonSnow(canvas, false, dom);
-      if (!next.videoProtection && video) { video.stop(); video = undefined; }
-      else if (next.videoProtection && !video) video = createButtonSnow(canvas, true, dom);
+    command(command: Command) {
+      if (command.type === 'resize') { viewport = command; resize(); }
+      if (command.type === 'visibility') updateVisibility(command.visible);
+      if (command.type === 'count') setParticleCount(command.count);
+      if (command.type === 'surfaces') { buttons.update(command.buttons, command.clearButtons); video.update(command.videos, command.clearVideos); }
     },
     getTargetParticleCount: () => targetCount,
     stop() {
@@ -312,17 +274,24 @@ export function startSnow(canvas: HTMLCanvasElement, count = 20,
       previousTime = undefined;
       spawnElapsed = 0;
       buttons?.stop(); video?.stop();
-      dom.stop();
-      window.removeEventListener('resize', resize);
-      document.removeEventListener('visibilitychange', updateVisibility);
-      document.removeEventListener('fullscreenchange', placeCanvas);
-      if (popover) canvas.hidePopover();
       flakes.length = 0;
       snow.length = 0;
       settledCover = undefined;
-      canvas.remove();
       canvas.width = 0;
       canvas.height = 0;
     },
   };
 }
+
+let engine: ReturnType<typeof startSnow> | undefined;
+self.onmessage = ({data: command}: MessageEvent<Command>) => {
+ try {
+  if (command.type === 'init') {
+   if (engine) throw new Error('Already initialized');
+   engine = startSnow(command.canvas, command);
+   self.postMessage({type:'started', renderer:'worker-offscreen-2d'});
+  } else if (command.type === 'inspect') self.postMessage({type:'stats',...engine?.inspect()});
+  else if (command.type === 'dispose') { engine?.stop(); engine = undefined; self.close(); }
+  else engine?.command(command);
+ } catch (error) { self.postMessage({type:'error', message:String(error)}); engine?.stop(); self.close(); }
+};

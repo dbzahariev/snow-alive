@@ -7,7 +7,23 @@ const surface = await transformWithOxc(readFileSync(new URL('../../src/button-sn
 const coordinator = await transformWithOxc(readFileSync(new URL('../../src/dom-coordinator.ts', import.meta.url), 'utf8'), 'dom-coordinator.ts');
 const occlusion = await transformWithOxc(readFileSync(new URL('../../src/occlusion-cache.ts', import.meta.url), 'utf8'), 'occlusion-cache.ts');
 export const occlusionCode = stripExports(occlusion.code);
+const renderer = await transformWithOxc(readFileSync(new URL('../../src/surface-renderer.ts', import.meta.url), 'utf8'), 'surface-renderer.ts');
 export const surfaceCode = stripExports(media.code) + '\n' + occlusionCode + '\n' + stripExports(coordinator.code)
   .replace(/import\s*\{[^}]*createOcclusionCache[^}]*\}\s*from\s*['"][^'"]+['"];?/, '') + '\n' + stripExports(surface.code)
   .replace(/import\s*\{[^}]*createDomCoordinator[^}]*\}\s*from\s*['"][^'"]+['"];?/, '')
   .replace(/import\s*\{[^}]*isVideoSurface[^}]*\}\s*from\s*['"][^'"]+['"];?/, '');
+
+// Exercise DOM geometry and the worker renderer together for existing surface contracts.
+export const combinedSurfaceCode = surfaceCode + '\nconst createSurfaceRenderer = ' + '(function(){' + stripExports(renderer.code) + ';return createSurfaceRenderer;})()' + `
+const geometryFactory = createButtonSnow;
+createButtonSnow = (...args) => {
+ const geometry = geometryFactory(...args), render = createSurfaceRenderer(args[1]);
+ let previous;
+ const sync = () => { const data = geometry.snapshot(); const key = JSON.stringify(data); if (key !== previous) {render.update(data); previous = key;} };
+ return { ...geometry,
+ land(...args) {sync();return render.land(...args);},
+ draw(...args) {sync();return render.draw(...args);},
+ protect(...args) {sync();return render.protect(...args);},
+ stop() {geometry.stop();render.stop();}
+ };
+};`;

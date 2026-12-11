@@ -1,15 +1,35 @@
 {
   "manifest_version": 3,
-  "name": "SnowTab",
+  "name": "SnowTab WORKER",
   "version": "0.0.10",
   "description": "Декоративен Canvas снеговалеж върху активната страница.",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "SnowTab v0.0.10"
-  }
+    "default_title": "SnowTab WORKER v0.0.10"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "snow-host.html"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; worker-src 'self'; object-src 'self';"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlOO6P7tv7zho8T7rcTS58Li+NVBxcbBFwKirmvd9mkWHYMYGTjExal6mtmqnpbyXA+CyFZPAnanqiKZ5SKS7bvcpJYdqT73UinVMRLvSBJ5LwtWMWyN2lCOnuknFYx+yc1IXRXjQmwBCDVDfOcp11a6on8rX0x1gIjDvMqFuOWJIMvsluj1mWzz5tdVmjFiWVZJ3/ZM3cQwCLrqonZWZ8u+9zVgKWHtctClzJuvF5FEUtaH6YJIr4Lf/etgcaffHABMyZfe8zRMOwqzgc+BGLwIP1GPcMdid/rX2JOsAvrDKDkOGEKezSXjIdott5DTdr/kXCoNvVNGZbCBVDlm5NwIDAQAB",
+  "minimum_chrome_version": "133"
 }

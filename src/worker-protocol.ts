@@ -1,0 +1,14 @@
+import type { SnowOptions } from './contracts';
+export interface SurfaceSnapshot {
+ id: number; left: number; right: number; top: number; bottom: number;
+ samples: { x:number; base:number; ceiling:number; target:number; depth:number; exposed:boolean }[];
+ outside: [string, unknown[]][]; bounds: [string, unknown[]][]; masks: [string, unknown[]][][];
+}
+export type Command =
+ | {type:'init'; canvas:OffscreenCanvas; width:number; height:number; ratio:number; count:number; visible:boolean}
+ | {type:'resize'; width:number; height:number; ratio:number}
+ | {type:'visibility'; visible:boolean}
+ | {type:'count'; count:number}
+ | {type:'surfaces'; buttons:SurfaceSnapshot[]; videos:SurfaceSnapshot[]; clearButtons?:boolean; clearVideos?:boolean}
+ | {type:'inspect'}
+ | {type:'dispose'};

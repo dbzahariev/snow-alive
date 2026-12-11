@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { surfaceCode } from './helpers/surface-module.mjs';
+import { combinedSurfaceCode as surfaceCode } from './helpers/surface-module.mjs';
 import { tab } from './helpers/tab.mjs';
 
 function media({ tagName = 'VIDEO', src = '', top = 120, left = 100, width = 400, height = 240 } = {}) {

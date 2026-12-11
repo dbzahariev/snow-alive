@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 
+const workerCode = readFileSync(new URL('../../dist/snow-worker.js', import.meta.url), 'utf8');
 const code = readFileSync(new URL('../../dist/content.js', import.meta.url), 'utf8');
 
 export function tab({ hidden = false, contextAvailable = true, seed = 42, buttons = [], videos = [], layoutShifts = false } = {}) {
@@ -11,6 +12,20 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   const nodes = new Map();
   const events = new Map();
   let nextFrame = 0;
+  let workerWorld;
+  let workerCanvas;
+  const runtime = {id:'worker-test',getURL:path => 'chrome-extension://worker-test/' + path};
+  function command(data) {
+   if(data.type === 'init') {
+    workerCanvas = {getContext:()=>contextAvailable ? context : null};
+    const self = {postMessage(message) { const frame = nodes.get('snowtab-canvas'); for(const fn of events.get('window:message') ?? []) fn({source:frame?.contentWindow,origin:'chrome-extension://worker-test',data:{snowtab:'test-token',...message}}); },close(){frames.clear();}};
+    workerWorld = createContext({self,Math:math,Path2D,requestAnimationFrame:fn=>{frames.set(++nextFrame,fn);return nextFrame;},cancelAnimationFrame:id=>frames.delete(id)});
+    runInContext(workerCode,workerWorld);
+    data = {...data,canvas:workerCanvas};
+   }
+   workerWorld?.self.onmessage({data});
+  }
+
   let arcs = [];
   let cover = [];
   let opacities = [];
@@ -91,6 +106,11 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
         style: { values: new Map(), setProperty(key, value) { this.values.set(key, value); },
           removeProperty(key) { this.values.delete(key); }, getPropertyValue(key) { return this.values.get(key) ?? ''; } }, setAttribute() {},
         removeAttribute() {}, showPopover() { this.popoverOpen = true; }, hidePopover() { this.popoverOpen = false; },
+        dataset: {},
+        contentWindow: {postMessage(message) {command(message.command);}},
+        set src(value) { this._src=value; this.ready = () => { for(const fn of events.get('window:message') ?? []) fn({source:this.contentWindow,origin:'chrome-extension://worker-test',data:{snowtab:value.split('#')[1],type:'ready'}}); }; },
+        get width() {return workerCanvas?.width;}, set width(v) {if(workerCanvas) workerCanvas.width=v;},
+        get height() {return workerCanvas?.height;}, set height(v) {if(workerCanvas) workerCanvas.height=v;},
         getContext: () => contextAvailable ? context : null,
         isConnected: false,
         contains() { return false; },
@@ -103,8 +123,8 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   const world = createContext({
     document, window, Math: math, Path2D, MutationObserver, ResizeObserver, Node: { TEXT_NODE: 3 },
     ...(layoutShifts ? { PerformanceObserver } : {}),
-    URL,
-    chrome: { storage: { onChanged: { addListener: fn => storageListeners.add(fn), removeListener: fn => storageListeners.delete(fn) } } },
+    URL, crypto: {randomUUID:()=> "test-token"}, console,
+    chrome: { runtime, storage: { onChanged: { addListener: fn => storageListeners.add(fn), removeListener: fn => storageListeners.delete(fn) } } },
     getComputedStyle: element => element.computed,
     setTimeout(fn) { timers.set(++timerId, fn); return timerId; },
     clearTimeout(id) { timers.delete(id); },
@@ -131,16 +151,18 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     mutate(target = document.documentElement, records = [{ type: 'attributes', attributeName: 'style', target }]) { for (const observer of mutations) if (observer.connected) observer.callback(records); },
     flushLayout() { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } },
     inject() { runInContext(code, world); },
-    execute(fn, args = []) { return runInContext(`(${fn.toString()})(...${JSON.stringify(args)})`, world); },
+    execute(fn, args = []) { const result = runInContext(`(${fn.toString()})(...${JSON.stringify(args)})`, world); for(const node of nodes.values()) {node.ready?.();node.ready=undefined;} return result; },
     state() { return world.snowTab?.getState(); },
-    update(update) { return world.snowTab.update(update); },
+    update(update) { const result = world.snowTab.update(update); for(const node of nodes.values()) {node.ready?.();node.ready=undefined;} return result; },
     click() {
       runInContext(code, world);
-      return world.snowTab.update({ enabled: !world.snowTab.getState().enabled, count: 150 });
+      const result = world.snowTab.update({ enabled: !world.snowTab.getState().enabled, count: 150 });
+      for(const node of nodes.values()) {node.ready?.();node.ready=undefined;} return result;
     },
     emit(key, event) { for (const fn of events.get(key) ?? []) fn({ type: key.split(':')[1], ...event }); },
     listenerCount() { return [...events.values()].reduce((sum, set) => sum + set.size, 0); },
     tick(time) {
+      for (const [id, fn] of [...timers]) { if (fn.toString().includes("startup timed out")) continue; timers.delete(id); fn(); }
       assert.equal(frames.size, 1);
       const [id, fn] = frames.entries().next().value;
       frames.delete(id);

@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2022",
+      "WebWorker"
+    ],
+    "types": []
+  },
+  "include": [
+    "src/snow-engine.ts",
+    "src/surface-renderer.ts",
+    "src/worker-protocol.ts",
+    "src/contracts.ts"
+  ],
+  "exclude": []
+}

@@ -28,6 +28,7 @@ export function createDomCoordinator(canvas: HTMLCanvasElement) {
     return value;
   }
   const occlusion = createOcclusionCache(canvas, rect);
+  const flushed = new Set<() => void>();
   const consumers = new Set<Consumer>();
   let observer: MutationObserver | undefined;
   let sizes: ResizeObserver | undefined;
@@ -53,7 +54,7 @@ export function createDomCoordinator(canvas: HTMLCanvasElement) {
 
   function empty(): DomBatch { return { mutations: [], events: [], resized: new Set(), all: false }; }
   function schedule(): void {
-    if (timer === undefined && !document.hidden && consumers.size) timer = setTimeout(flush, 0);
+    if (timer === undefined && !document.hidden && consumers.size) timer = setTimeout(flush, motion.size ? 16 : 0);
   }
   function collect(records: MutationRecord[]): void {
     if (document.hidden) { batch = empty(); batch.all = true; batch.rescan = true; return; }
@@ -149,8 +150,11 @@ export function createDomCoordinator(canvas: HTMLCanvasElement) {
     const commits = [...consumers].map(consumer => consumer.read(current));
     for (const commit of commits) commit();
     syncTargets();
+    for (const notify of flushed) notify();
+    if (motion.size) schedule();
   }
   return {
+    onFlush(notify: () => void) { flushed.add(notify); return () => { flushed.delete(notify); }; },
     flush,
     rect,
     style,

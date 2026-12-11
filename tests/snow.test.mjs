@@ -124,8 +124,8 @@ test('motion is consistent across animation frame rates', () => {
 
 test('unavailable Canvas context leaves no resources', () => {
   const t = tab({ contextAvailable: false });
-  assert.throws(() => t.click(), /Canvas 2D is unavailable/);
-  assert.throws(() => t.click(), /Canvas 2D is unavailable/);
+  t.click(); assert.equal(t.state().enabled, false);
+  t.click(); assert.equal(t.state().enabled, false);
   assert.equal(t.nodes.size, 0);
   assert.equal(t.frames.size, 0);
   assert.equal(t.listenerCount(), 0);

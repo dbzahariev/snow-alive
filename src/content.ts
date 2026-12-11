@@ -1,4 +1,4 @@
-import { startSnow, type SnowEngine } from './snow-engine';
+import { startSnow, type SnowEngine } from './snow-client';
 import type { SnowController, SnowState, SnowOptions } from './contracts';
 
 (() => {
@@ -6,7 +6,7 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
   if (state.snowTab) return;
 
   let engine: SnowEngine | undefined;
-  let canvas: HTMLCanvasElement | undefined;
+  let canvas: HTMLIFrameElement | undefined;
   let count = 20;
   const options: SnowOptions = { buttonSnow: true, videoProtection: true, fullscreenSnow: false };
 
@@ -45,10 +45,12 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
       }
       if (update.enabled === false) stop();
       if (update.enabled === true && !engine) {
-        canvas = document.createElement('canvas');
+        canvas = document.createElement('iframe');
+        canvas.title = 'SnowTab WORKER snowfall';
+        canvas.tabIndex = -1;
         canvas.id = 'snowtab-canvas';
         canvas.setAttribute('aria-hidden', 'true');
-        canvas.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;display:block!important;pointer-events:none!important;z-index:2147483647!important;background:transparent!important;';
+        canvas.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;display:block!important;pointer-events:none!important;z-index:2147483647!important;background:transparent!important;border:0!important;';
         document.documentElement.append(canvas);
         engine = startSnow(canvas, count, options);
         if (!engine) {

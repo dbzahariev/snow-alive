@@ -1,0 +1,25 @@
+{
+  "extensionId": "bchlffakhgapadbcncaoggaogboaaghm",
+  "renderer": "worker-offscreen-2d",
+  "dedicatedWorker": true,
+  "workerHasDOM": false,
+  "renderedFrames": 11,
+  "particles": 150,
+  "targetCount": 150,
+  "elapsed": 0.2084,
+  "thread": "DedicatedWorkerGlobalScope",
+  "context": "OffscreenCanvasRenderingContext2D",
+  "width": 1262,
+  "height": 704,
+  "running": true,
+  "terminatedOnStop": true,
+  "fullscreenRetainedWorker": true,
+  "functionalTests": {
+    "passed": 60,
+    "failed": 0
+  },
+  "typecheck": "passed (DOM + WebWorker)",
+  "productionBuild": "passed",
+  "loadUnpackedPath": "C:\\projects\\snow-tab-worker\\dist",
+  "minimumChromeVersion": 133
+}
