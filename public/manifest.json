@@ -1,14 +1,32 @@
 {
   "manifest_version": 3,
-  "name": "SnowTab",
+  "name": "SnowTab TEST",
   "version": "0.0.2",
   "description": "Декоративен Canvas снеговалеж върху активната страница.",
-  "permissions": ["activeTab", "scripting"],
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
   "action": {
-    "default_title": "SnowTab v0.0.2"
+    "default_title": "SnowTab TEST v0.0.2"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwip1nag99xoM6HNLJ3SBHl3OVvdzpWuBQ+fldLqnDprcgGkch8RYy8ROxG1UFZUd/BHCRuJj+EubSRzzQfqsa/f6d/VSWKy4GY88zHmysNtxgp5q6rpw4Rz9qnuOPfZS4XKcuE+7J2XkiSOp42dMYNBdxMEKx3nVf/0K5YS0Z0r7MRRdc3F3RZKK+UgP9bddIZPpxRPq2Y+R0HrJcGkE/8786qtzk/GlGat8saJciJnpS+3GCSUkFSJyxxEtY9DgV5qEeJWzeKDrjc9N3TnUyOT+nMbjSHdJcDETGPFXPTMqwrod9FBH+s+LJIZs79Ub4Mmq4wKteKzexFwwdh5TiQIDAQAB",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "snow-host.html"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; worker-src 'self'; object-src 'self';"
   }
 }
