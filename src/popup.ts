@@ -16,18 +16,36 @@ const accumulationValue = document.querySelector<HTMLOutputElement>('#accumulati
 const interactiveTrees = document.querySelector<HTMLInputElement>('#interactive-trees')!;
 const autoBlizzard = document.querySelector<HTMLInputElement>('#auto-blizzard')!;
 const blizzardButton = document.querySelector<HTMLButtonElement>('#blizzard')!;
+const blizzardInfo=document.querySelector<HTMLDivElement>('#blizzard-info')!;
+const blizzardStage=document.querySelector<HTMLParagraphElement>('#blizzard-stage')!;
+const blizzardTime=document.querySelector<HTMLParagraphElement>('#blizzard-time')!;
+const blizzardProgress=document.querySelector<HTMLProgressElement>('#blizzard-progress')!;
 let blizzardPending=false;
+let blizzardRevision=0;
 let tabId: number;
 let revision = 0;
 let confirmedRevision = 0;
 let confirmed: SnowState = { blizzardActive:false, autoBlizzard:false, accumulationSpeed: 1, enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false };
 
+function renderBlizzard(state: SnowState): void {
+  const stage=state.blizzardStatus;
+  blizzardInfo.hidden=!state.blizzardActive || !stage;
+  if(stage){
+    const names=["\u0423\u0441\u0438\u043b\u0432\u0430\u043d\u0435 \u043d\u0430 \u0432\u044f\u0442\u044a\u0440\u0430", "\u0421\u0438\u043b\u0435\u043d \u0445\u043e\u0440\u0438\u0437\u043e\u043d\u0442\u0430\u043b\u0435\u043d \u0441\u043d\u0435\u0433\u043e\u0432\u0430\u043b\u0435\u0436", "\u0418\u0437\u0434\u0443\u0445\u0432\u0430\u043d\u0435 \u043d\u0430 \u043d\u0430\u0442\u0440\u0443\u043f\u0430\u043d\u0438\u044f \u0441\u043d\u044f\u0433", "\u0423\u0442\u0438\u0445\u0432\u0430\u043d\u0435 \u043d\u0430 \u0432\u044f\u0442\u044a\u0440\u0430"];
+    blizzardStage.textContent=`Етап ${stage.stage}/4 — ${names[stage.stage-1]}`;
+    blizzardTime.textContent=`Остават ${Math.ceil(stage.remaining*10)/10} сек.`;
+    blizzardProgress.value=stage.progress;
+  }
+  blizzardButton.disabled = !state.enabled || state.blizzardActive || blizzardPending;
+  blizzardButton.textContent = state.blizzardActive || blizzardPending ? 'Виелица в ход…' : 'Предизвикай виелица';
+}
+
 function render(state: SnowState): void {
+  renderBlizzard(state);
   accumulationSpeed.value = String(state.accumulationSpeed);
   accumulationValue.value = `${state.accumulationSpeed.toFixed(1)}×`;
   autoBlizzard.checked = state.autoBlizzard;
-  blizzardButton.disabled = !state.enabled || state.blizzardActive || blizzardPending;
-  blizzardButton.textContent = state.blizzardActive || blizzardPending ? 'Виелица в ход…' : 'Предизвикай виелица';
+
   enabled.checked = state.enabled;
   interactiveTrees.checked = state.interactiveTrees;
   winterScenery.checked = state.winterScenery;
@@ -41,9 +59,10 @@ function render(state: SnowState): void {
 }
 
 async function request(message: SnowRequest): Promise<SnowState> {
+  const before=blizzardRevision;
   const response: SnowResponse = await chrome.runtime.sendMessage(message);
   if (!response?.ok) throw new Error(response?.error ?? 'SnowTab не отговаря.');
-  return response.state;
+  return before===blizzardRevision ? response.state : {...response.state,blizzardActive:confirmed.blizzardActive,blizzardStatus:confirmed.blizzardStatus};
 }
 
 async function update(): Promise<void> {
@@ -77,7 +96,8 @@ blizzardButton.addEventListener('click', async()=>{
 });
 chrome.runtime.onMessage?.addListener((message,sender)=>{
   if(message?.type==='snowtab:blizzard-state' && sender.tab?.id===tabId){
-    confirmed={...confirmed,blizzardActive:message.state.blizzardActive,enabled:message.state.enabled};render(confirmed);
+    blizzardRevision++;
+    confirmed={...confirmed,blizzardStatus:message.state.blizzardStatus,blizzardActive:message.state.blizzardActive,enabled:message.state.enabled};renderBlizzard(confirmed);
   }
 });
 accumulationSpeed.addEventListener('input' , () => { void update(); });

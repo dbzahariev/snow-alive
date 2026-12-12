@@ -113,8 +113,18 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     buttonLayerFrames++;
   }
   const blizzard=createBlizzard();
-  let autoBlizzard=initial.autoBlizzard, autoCheck=0;
-  function startBlizzard(){if(blizzard.start()){for(const s of snow)s.target=s.depth;buttons.freeze();video.freeze();controlPort?.postMessage({type:'blizzard-state',active:true});}}
+  let autoBlizzard=initial.autoBlizzard, autoCheck=0, statusElapsed=0, lastPhase=-1;
+  function publishBlizzard(){statusElapsed=0;controlPort?.postMessage({type:'blizzard-state',active:blizzard.active(),status:blizzard.status()});}
+  function visuallySaturated(){
+    let count=0,totalGap=0,nearFull=0;
+    for(let i=0;i<snow.length;i++){
+      const s=snow[i];if(video.covers(s.x,height-1))continue;
+      const gap=(s.ceiling-s.depth)*(winterScenery?winterScale[i]:1);
+      count++;totalGap+=gap;if(gap<=1.5)nearFull++;
+    }
+    return count>0 && totalGap/count<=0.75 && nearFull/count>=0.9;
+  }
+  function startBlizzard(){if(blizzard.start()){for(const s of snow)s.target=s.depth;buttons.freeze();video.freeze();lastPhase=0;publishBlizzard();}}
   const trees=createTrees(); trees.enable(initial.interactiveTrees);
   const buttons = createSurfaceRenderer();
   const video = createSurfaceRenderer(true);
@@ -340,10 +350,9 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     previousTime = time;
     elapsed += seconds;
     autoCheck+=seconds;
-    if(autoBlizzard && !blizzard.active() && autoCheck>=0.5){
+    if(autoBlizzard && !blizzard.active() && autoCheck>=0.25){
       autoCheck=0;
-      const saturation=snow.reduce((sum,s)=>sum+s.depth/s.ceiling,0)/snow.length;
-      if(saturation>=0.98)startBlizzard();
+      if(visuallySaturated())startBlizzard();
     }
     const storm=blizzard.step(seconds);
     if(storm.shed)trees.shed();
@@ -356,7 +365,10 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       buttons.erode(storm.erosion,blizzard.emit);video.erode(storm.erosion,blizzard.emit);
       settledCover=undefined;winterCover=undefined;
     }
-    if(storm.ended)controlPort?.postMessage({type:'blizzard-state',active:false});
+    statusElapsed+=seconds;
+    if(storm.ended || (storm.active && (storm.phase!==lastPhase || statusElapsed>=0.2))){
+      lastPhase=storm.phase;publishBlizzard();
+    }
     const depositRate=storm.active?0:accumulationSpeed;
     // Integrate a shared, slowly changing wind velocity (at most 18 px/s).
     // Animation time pauses with the tab, so resuming never advances the wind.
@@ -380,13 +392,13 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       const previousBottom = flake.y + flake.radius;
       // Difference of offsets gives smooth sway without frame-rate-dependent drift.
       const swayOffset = Math.sin(elapsed * flake.swayFrequency + flake.swayPhase);
-      flake.x += storm.strength*320*seconds + windDrift + flake.swayAmplitude * (swayOffset - flake.swayOffset);
+      flake.x += storm.strength*400*seconds + windDrift + flake.swayAmplitude * (swayOffset - flake.swayOffset);
       flake.swayOffset = swayOffset;
       const span = width + 2 * flake.radius;
       if (flake.x < -flake.radius || flake.x > width + flake.radius) {
         flake.x = ((flake.x + flake.radius) % span + span) % span - flake.radius;
       }
-      flake.y += flake.speed * seconds * (1-storm.strength*0.72);
+      flake.y += flake.speed * seconds * storm.fallScale;
       const onVideo = video?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, depositRate) ?? false;
       const onButton = !onVideo && (buttons?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, depositRate) ?? false);
       const onTree=!onVideo && !onButton && trees.land(previousBottom,flake.y+flake.radius,flake.x,flake.radius,depositRate);

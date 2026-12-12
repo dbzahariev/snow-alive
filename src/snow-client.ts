@@ -1,14 +1,15 @@
 import { createButtonSnow } from './button-snow';
 import { createDomCoordinator } from './dom-coordinator';
-import type { SnowOptions } from './contracts';
-export interface SnowEngine { stop():void; setParticleCount(count:number):void; getTargetParticleCount():number; setOptions(options:SnowOptions):void; triggerBlizzard():void; isBlizzardActive():boolean; }
+import type { SnowOptions, BlizzardStatus } from './contracts';
+export interface SnowEngine { stop():void; setParticleCount(count:number):void; getTargetParticleCount():number; setOptions(options:SnowOptions):void; triggerBlizzard():void; isBlizzardActive():boolean; getBlizzardStatus():BlizzardStatus|undefined; }
 export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowOptions, onBlizzardChange:()=>void = ()=>{}):SnowEngine {
  const token = crypto.randomUUID();
  const origin = `chrome-extension://${chrome.runtime.id}`;
  let ready = false, stopped = false;
  let controlPort: MessagePort | undefined;
+ let blizzardStatus:BlizzardStatus|undefined;
  let blizzardActive=false, autoBlizzard=options.autoBlizzard;
- function setBlizzard(active:boolean){if(active!==blizzardActive){blizzardActive=active;onBlizzardChange();}}
+ function setBlizzard(active:boolean,status?:BlizzardStatus){if(active!==blizzardActive || status){blizzardActive=active;blizzardStatus=status;onBlizzardChange();}}
  let interactiveTrees = options.interactiveTrees;
  let treeHits: {id:number; x:number; y:number; size:number}[] = [];
  function clickTree(event:MouseEvent) {
@@ -89,7 +90,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  const channel = new MessageChannel();
  canvas.contentWindow?.postMessage({snowtab:token,command:{type:'connect',port:channel.port2}}, origin, [channel.port2]);
  controlPort = channel.port1;
- controlPort.onmessage=({data})=>{ if(data.type==='tree-hits') treeHits=data.trees; if(data.type==='blizzard-state')setBlizzard(data.active); };
+ controlPort.onmessage=({data})=>{ if(data.type==='tree-hits') treeHits=data.trees; if(data.type==='blizzard-state')setBlizzard(data.active,data.status); };
  lastButtons=undefined; lastVideo=undefined; dom.flush(); geometry();
  } else if (event.data.type === 'started') {
  clearTimeout(timeout); canvas.dataset.renderer = 'worker-offscreen-2d';
@@ -111,7 +112,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  canvas.src = chrome.runtime.getURL('snow-host.html') + '#' + token;
  const timeout = setTimeout(() => { console.error('SnowTab startup timed out; no fallback'); stop(); },10000);
  placeCanvas();
- return {stop, isBlizzardActive:()=>blizzardActive,
+ return {stop, isBlizzardActive:()=>blizzardActive, getBlizzardStatus:()=>blizzardStatus,
  triggerBlizzard(){if(!ready||stopped||blizzardActive)return;setBlizzard(true);send({type:'blizzard'});}, getTargetParticleCount:()=>count,
  setParticleCount(value) { count=value; send({type:'count',count}); },
  setOptions(next) {

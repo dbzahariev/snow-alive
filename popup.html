@@ -23,8 +23,12 @@
       <label class="toggle setting"><span>Интерактивни дръвчета</span><input id="interactive-trees" type="checkbox" role="switch" disabled></label>
       <label class="toggle setting"><span>Автоматична виелица</span><input id="auto-blizzard" type="checkbox" role="switch" disabled></label>
       <button id="blizzard" type="button" disabled>Предизвикай виелица</button>
+      <div id="blizzard-info" hidden>
+        <p id="blizzard-stage"></p><p id="blizzard-time"></p>
+        <progress id="blizzard-progress" max="1" value="0" aria-label="Blizzard stage progress"></progress>
+      </div>
       <p id="status" role="status">Зареждане…</p>
-      <footer class="version">v0.5.0</footer>
+      <footer class="version">v0.5.1</footer>
     </main>
   </body>
 </html>

@@ -43,6 +43,9 @@ export function createSurfaceRenderer(video = false) {
  });
  paths = used;
  },
+    covers(x:number,y:number):boolean {
+      return surfaces.some(s=>x>=s.left && x<=s.right && y>=s.top && y<=s.bottom);
+    },
     freeze():void {
       for(const samples of history.values())for(const sample of samples)sample.target=sample.depth;
       for(const surface of surfaces)surface.settled=undefined;

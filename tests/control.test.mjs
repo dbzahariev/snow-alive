@@ -92,7 +92,7 @@ test('ordered rapid updates, re-injection, missing Canvas, validation and protec
 
 test('popup displays actual state, updates on input, and keeps latest response', async () => {
   const handlers = {};
-  const elements = Object.fromEntries(['enabled', 'count', 'count-value', 'accumulation-speed', 'accumulation-value', 'status', 'blizzard', 'auto-blizzard', 'interactive-trees', 'winter-scenery', 'realistic-snow', 'button-snow', 'video-snow', 'fullscreen-snow'].map(id => [id, {
+  const elements = Object.fromEntries(['enabled', 'count', 'count-value', 'accumulation-speed', 'accumulation-value', 'status', 'blizzard-info', 'blizzard-stage', 'blizzard-time', 'blizzard-progress', 'blizzard', 'auto-blizzard', 'interactive-trees', 'winter-scenery', 'realistic-snow', 'button-snow', 'video-snow', 'fullscreen-snow'].map(id => [id, {
     disabled: true, checked: false, value: '20', textContent: '',
     get valueAsNumber() { return Number(this.value); },
     addEventListener(event, fn) { handlers[`${id}:${event}`] = fn; },
@@ -188,9 +188,9 @@ test('popup displays actual state, updates on input, and keeps latest response',
 
 test('manifest and popup declare only requested permissions and accessible slider bounds', () => {
   const manifest = JSON.parse(readFileSync(new URL('../dist/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.version, '0.5.0');
+  assert.equal(manifest.version, '0.5.1');
   assert.equal(manifest.name, 'SnowTab');
-  assert.equal(manifest.action.default_title, 'SnowTab v0.5.0');
+  assert.equal(manifest.action.default_title, 'SnowTab v0.5.1');
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.equal(manifest.action.default_popup, 'popup.html');
   const html = readFileSync(new URL('../dist/popup.html', import.meta.url), 'utf8');
@@ -200,7 +200,7 @@ test('manifest and popup declare only requested permissions and accessible slide
   assert.match(html, /id="video-snow"/);
   assert.match(html, /id="accumulation-speed"[^>]*min="0" max="10" step="0.1" value="1"/);
   assert.match(html, /<h1>SnowTab<\/h1>/);
-  assert.match(html, /<footer class="version">v0\.5\.0<\/footer>/);
+  assert.match(html, /<footer class="version">v0\.5\.1<\/footer>/);
 });
 
 test('independent default-on preferences persist, apply globally to running tabs, and survive re-open', async () => {
@@ -299,4 +299,21 @@ test('automatic blizzard defaults OFF, persists and live-propagates',async()=>{
  await app.send({type:'snowtab:update',tabId:1,autoBlizzard:true});
  assert.equal(app.storage.autoBlizzard,true);assert.equal(app.tabs.get(2).state().autoBlizzard,true);
  assert.equal(await app.send({type:'snowtab:update',tabId:1,autoBlizzard:'yes'}),undefined);
+});
+
+
+test('reopened popup displays Worker phase, countdown and progress then follows live status',async()=>{
+ for(const snapshot of [{stage:2,remaining:2.1,duration:3.5,progress:0.4},{stage:4,remaining:0.5,duration:2.5,progress:0.8}]){
+  const elements={},listeners=[];
+  const document={createElement(){return {relList:{supports:()=>true}};},querySelector(selector){return elements[selector]??={disabled:true,checked:false,value:'20',textContent:'',addEventListener(){}};}};
+  const state={enabled:true,count:150,accumulationSpeed:2,autoBlizzard:true,blizzardActive:true,blizzardStatus:snapshot};
+  const chrome={tabs:{async query(){return [{id:1}];}},runtime:{onMessage:{addListener:fn=>listeners.push(fn)},async sendMessage(){return {ok:true,state};}}};
+  runInContext(popupCode,createContext({document,chrome}));await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(elements['#blizzard-info'].hidden,false);assert.equal(elements['#blizzard'].disabled,true);
+  assert.ok(elements['#blizzard-stage'].textContent.includes(`${snapshot.stage}/4`));
+  assert.ok(elements['#blizzard-time'].textContent.includes(String(snapshot.remaining)));
+  assert.equal(elements['#blizzard-progress'].value,snapshot.progress);
+  listeners[0]({type:'snowtab:blizzard-state',state:{enabled:true,blizzardActive:false}},{tab:{id:1}});
+  assert.equal(elements['#blizzard-info'].hidden,true);assert.equal(elements['#blizzard'].disabled,false);
+ }
 });

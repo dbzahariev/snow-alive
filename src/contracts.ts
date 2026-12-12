@@ -9,7 +9,10 @@ export interface SnowOptions {
   autoBlizzard: boolean;
 }
 
+export interface BlizzardStatus { stage:number; remaining:number; duration:number; progress:number }
+
 export interface SnowState extends SnowOptions {
+  blizzardStatus?: BlizzardStatus;
   enabled: boolean;
   blizzardActive: boolean;
   count: number;

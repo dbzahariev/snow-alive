@@ -28,7 +28,7 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
 
   function getState(): SnowState {
     if (engine && !canvas?.isConnected) stop();
-    return { blizzardActive:engine?.isBlizzardActive() ?? false, enabled: !!engine, count: engine?.getTargetParticleCount() ?? count, ...options };
+    return { blizzardStatus:engine?.getBlizzardStatus(), blizzardActive:engine?.isBlizzardActive() ?? false, enabled: !!engine, count: engine?.getTargetParticleCount() ?? count, ...options };
   }
 
   state.snowTab = {
