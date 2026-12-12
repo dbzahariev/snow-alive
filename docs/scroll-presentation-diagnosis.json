@@ -1,0 +1,412 @@
+{
+  "productionCodeChanged": false,
+  "newUserTestBuildCreated": false,
+  "nextUserTestVersion": "0.0.11.1",
+  "measurementNotes": [
+    "Actual wheel input, actual surface snapshots through the existing MessageChannel and actual Worker drawing were used.",
+    "The temporary diagnostic copy seeded native accumulation and added a barcode/anchor for composited screenshot correlation. Production source and dist were not instrumented.",
+    "Composited screenshots are a visual presentation proxy, not measurement of a physical monitor. Capturing frames adds overhead and can miss transient mismatches.",
+    "YouTube used a nested DIV#content scroll container. Earlier window.scrollY-only measurements do not measure that container.",
+    "Fresh headless YouTube pages, no logged-in user profile; figures do not guarantee the same timings on the user page."
+  ],
+  "runs": {
+    "scroll-presentation-baseline.json": {
+      "stages": {
+        "inputToWheelHandler": {
+          "samples": 12,
+          "medianMs": 5.8,
+          "maximumMs": 11.7
+        },
+        "wheelHandlerToScrollHandler": {
+          "samples": 12,
+          "medianMs": 0.15,
+          "maximumMs": 7.5
+        },
+        "scrollToTargetMeasurement": {
+          "samples": 12,
+          "medianMs": 0.2,
+          "maximumMs": 0.4
+        },
+        "targetMeasurementToSend": {
+          "samples": 12,
+          "medianMs": 0.25,
+          "maximumMs": 0.5
+        },
+        "sendToWorkerReceive": {
+          "samples": 12,
+          "medianMs": 0.25,
+          "maximumMs": 0.7
+        },
+        "workerReceiveToDrawComplete": {
+          "samples": 12,
+          "medianMs": 13.0,
+          "maximumMs": 20.2
+        },
+        "inputToDrawComplete": {
+          "samples": 12,
+          "medianMs": 22.75,
+          "maximumMs": 31.1
+        },
+        "drawToCapturedFrame": {
+          "samples": 12,
+          "medianMs": 6.222,
+          "maximumMs": 6.442
+        },
+        "inputToCapturedSnowPosition": {
+          "samples": 12,
+          "medianMs": 29.021,
+          "maximumMs": 37.542
+        },
+        "buttonToSnowCapturedFrame": {
+          "samples": 12,
+          "medianMs": 14.027,
+          "maximumMs": 27.909
+        }
+      },
+      "activeConsumerTasks": {
+        "button-read": null,
+        "button-scroll": null,
+        "video-read": null,
+        "video-scroll": null
+      },
+      "activeTimerTasks": {
+        "DOM-flush": null,
+        "button-exposure": null
+      },
+      "workerRafCallbackCadence": null,
+      "workerAcceptedFrameGaps": null,
+      "visibleOffsetPixels": {
+        "maximum": 24,
+        "capturedFrames": 34
+      },
+      "longTasksDuringInput": [],
+      "correlatedStageSamples": 12
+    },
+    "scroll-presentation-youtube.json": {
+      "stages": {
+        "inputToWheelHandler": {
+          "samples": 12,
+          "medianMs": 27.7,
+          "maximumMs": 166.6
+        },
+        "wheelHandlerToScrollHandler": {
+          "samples": 12,
+          "medianMs": 1.45,
+          "maximumMs": 118.3
+        },
+        "scrollToTargetMeasurement": {
+          "samples": 12,
+          "medianMs": 8.85,
+          "maximumMs": 13.3
+        },
+        "targetMeasurementToSend": {
+          "samples": 12,
+          "medianMs": 0.45,
+          "maximumMs": 1.0
+        },
+        "sendToWorkerReceive": {
+          "samples": 12,
+          "medianMs": 2.85,
+          "maximumMs": 5.2
+        },
+        "workerReceiveToDrawComplete": {
+          "samples": 12,
+          "medianMs": 8.55,
+          "maximumMs": 18.3
+        },
+        "inputToDrawComplete": {
+          "samples": 12,
+          "medianMs": 63.05,
+          "maximumMs": 201.7
+        },
+        "drawToCapturedFrame": {
+          "samples": 8,
+          "medianMs": 16.417,
+          "maximumMs": 47.211
+        },
+        "inputToCapturedSnowPosition": {
+          "samples": 8,
+          "medianMs": 87.535,
+          "maximumMs": 207.093
+        },
+        "buttonToSnowCapturedFrame": {
+          "samples": 8,
+          "medianMs": 0.0,
+          "maximumMs": 0.0
+        }
+      },
+      "activeConsumerTasks": {
+        "button-read": null,
+        "button-scroll": null,
+        "video-read": null,
+        "video-scroll": null
+      },
+      "activeTimerTasks": {
+        "DOM-flush": null,
+        "button-exposure": null
+      },
+      "workerRafCallbackCadence": null,
+      "workerAcceptedFrameGaps": null,
+      "visibleOffsetPixels": {
+        "maximum": 12,
+        "capturedFrames": 36
+      },
+      "longTasksDuringInput": [],
+      "correlatedStageSamples": 12
+    },
+    "scroll-timing-youtube.json": {
+      "stages": {
+        "inputToWheelHandler": {
+          "samples": 12,
+          "medianMs": 21.25,
+          "maximumMs": 99.3
+        },
+        "wheelHandlerToScrollHandler": {
+          "samples": 12,
+          "medianMs": 0.75,
+          "maximumMs": 10.3
+        },
+        "scrollToTargetMeasurement": {
+          "samples": 12,
+          "medianMs": 7.8,
+          "maximumMs": 9.4
+        },
+        "targetMeasurementToSend": {
+          "samples": 12,
+          "medianMs": 0.5,
+          "maximumMs": 0.8
+        },
+        "sendToWorkerReceive": {
+          "samples": 12,
+          "medianMs": 3.1,
+          "maximumMs": 4.2
+        },
+        "workerReceiveToDrawComplete": {
+          "samples": 12,
+          "medianMs": 6.9,
+          "maximumMs": 23.8
+        },
+        "inputToDrawComplete": {
+          "samples": 12,
+          "medianMs": 55.35,
+          "maximumMs": 114.8
+        }
+      },
+      "activeConsumerTasks": {
+        "button-read": null,
+        "button-scroll": null,
+        "video-read": null,
+        "video-scroll": null
+      },
+      "activeTimerTasks": {
+        "DOM-flush": null,
+        "button-exposure": null
+      },
+      "workerRafCallbackCadence": {
+        "samples": 120,
+        "medianMs": 6.9,
+        "maximumMs": 132.1
+      },
+      "workerAcceptedFrameGaps": {
+        "samples": 41,
+        "medianMs": 20.8,
+        "maximumMs": 138.9
+      },
+      "visibleOffsetPixels": {
+        "maximum": null,
+        "capturedFrames": 0
+      },
+      "longTasksDuringInput": [
+        {
+          "start": 1797031480422.5999,
+          "duration": 70
+        },
+        {
+          "start": 1797031480660.7,
+          "duration": 65
+        }
+      ],
+      "correlatedStageSamples": 12
+    },
+    "scroll-timing-attribution-youtube.json": {
+      "stages": {
+        "inputToWheelHandler": {
+          "samples": 12,
+          "medianMs": 31.2,
+          "maximumMs": 114.9
+        },
+        "wheelHandlerToScrollHandler": {
+          "samples": 12,
+          "medianMs": 0.7,
+          "maximumMs": 14.3
+        },
+        "scrollToTargetMeasurement": {
+          "samples": 12,
+          "medianMs": 8.6,
+          "maximumMs": 13.2
+        },
+        "targetMeasurementToSend": {
+          "samples": 12,
+          "medianMs": 0.4,
+          "maximumMs": 0.6
+        },
+        "sendToWorkerReceive": {
+          "samples": 12,
+          "medianMs": 3.55,
+          "maximumMs": 5.1
+        },
+        "workerReceiveToDrawComplete": {
+          "samples": 12,
+          "medianMs": 5.45,
+          "maximumMs": 18.2
+        },
+        "inputToDrawComplete": {
+          "samples": 12,
+          "medianMs": 53.25,
+          "maximumMs": 142.2
+        }
+      },
+      "activeConsumerTasks": {
+        "button-read": null,
+        "button-scroll": null,
+        "video-read": null,
+        "video-scroll": null
+      },
+      "activeTimerTasks": {
+        "DOM-flush": {
+          "samples": 14,
+          "medianMs": 8.95,
+          "maximumMs": 50.5
+        },
+        "button-exposure": {
+          "samples": 19,
+          "medianMs": 2.6,
+          "maximumMs": 8.2
+        }
+      },
+      "workerRafCallbackCadence": {
+        "samples": 136,
+        "medianMs": 7.0,
+        "maximumMs": 138.8
+      },
+      "workerAcceptedFrameGaps": {
+        "samples": 46,
+        "medianMs": 20.9,
+        "maximumMs": 152.8
+      },
+      "visibleOffsetPixels": {
+        "maximum": null,
+        "capturedFrames": 0
+      },
+      "longTasksDuringInput": [
+        {
+          "start": 1797031556486.5,
+          "duration": 50
+        }
+      ],
+      "correlatedStageSamples": 12
+    },
+    "scroll-timing-consumers-youtube.json": {
+      "stages": {
+        "inputToWheelHandler": {
+          "samples": 12,
+          "medianMs": 67.25,
+          "maximumMs": 141.5
+        },
+        "wheelHandlerToScrollHandler": {
+          "samples": 12,
+          "medianMs": 4.75,
+          "maximumMs": 59.5
+        },
+        "scrollToTargetMeasurement": {
+          "samples": 12,
+          "medianMs": 8.85,
+          "maximumMs": 16.0
+        },
+        "targetMeasurementToSend": {
+          "samples": 12,
+          "medianMs": 0.4,
+          "maximumMs": 0.8
+        },
+        "sendToWorkerReceive": {
+          "samples": 12,
+          "medianMs": 3.95,
+          "maximumMs": 5.6
+        },
+        "workerReceiveToDrawComplete": {
+          "samples": 12,
+          "medianMs": 13.95,
+          "maximumMs": 82.4
+        },
+        "inputToDrawComplete": {
+          "samples": 12,
+          "medianMs": 136.9,
+          "maximumMs": 213.4
+        }
+      },
+      "activeConsumerTasks": {
+        "button-read": {
+          "samples": 21,
+          "medianMs": 3,
+          "maximumMs": 15.1
+        },
+        "button-scroll": {
+          "samples": 12,
+          "medianMs": 8.85,
+          "maximumMs": 15.9
+        },
+        "video-read": {
+          "samples": 21,
+          "medianMs": 2.4,
+          "maximumMs": 26.5
+        },
+        "video-scroll": null
+      },
+      "activeTimerTasks": {
+        "DOM-flush": {
+          "samples": 21,
+          "medianMs": 5.7,
+          "maximumMs": 27.1
+        },
+        "button-exposure": {
+          "samples": 25,
+          "medianMs": 2.7,
+          "maximumMs": 4.6
+        }
+      },
+      "workerRafCallbackCadence": {
+        "samples": 149,
+        "medianMs": 6.9,
+        "maximumMs": 173.6
+      },
+      "workerAcceptedFrameGaps": {
+        "samples": 52,
+        "medianMs": 20.8,
+        "maximumMs": 173.6
+      },
+      "visibleOffsetPixels": {
+        "maximum": null,
+        "capturedFrames": 0
+      },
+      "longTasksDuringInput": [
+        {
+          "start": 1797031610444.2,
+          "duration": 57
+        },
+        {
+          "start": 1797031611440.3,
+          "duration": 70
+        }
+      ],
+      "correlatedStageSamples": 12
+    }
+  },
+  "findings": [
+    "The direct command channel is not the dominant remaining latency.",
+    "Input dispatch can wait for main-thread page work; DOM work from both SnowTab and YouTube contributes.",
+    "The fast button path does not remove all scheduled DOM work: normal flushes still handle mutations/loads and video geometry.",
+    "On this host Worker rAF timestamps are about 6.9 ms apart (roughly 144 Hz). The unchanged strict 60 FPS limiter normally accepts every third callback, producing roughly 20.8 ms frame intervals. This contributes up to an extra callback of waiting without being a 100 ms debounce.",
+    "Worker drawing does not mean the updated OffscreenCanvas has already appeared in the composited page.",
+    "The controlled fixture demonstrated a relative visual lag up to about 28 ms. YouTube runs showed input-to-draw delays around 100 ms, but the diagnostic did not reliably reproduce the same 100 ms snow-versus-button mismatch reported by the user."
+  ]
+}

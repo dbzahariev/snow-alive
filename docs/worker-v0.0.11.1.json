@@ -1,0 +1,31 @@
+{
+  "extensionId": "bchlffakhgapadbcncaoggaogboaaghm",
+  "renderer": "worker-offscreen-2d",
+  "dedicatedWorker": true,
+  "workerHasDOM": false,
+  "renderedFrames": 15,
+  "buttonLayerFrames": 17,
+  "buttonContext": "OffscreenCanvasRenderingContext2D",
+  "particles": 150,
+  "targetCount": 150,
+  "elapsed": 0.3957,
+  "thread": "DedicatedWorkerGlobalScope",
+  "context": "OffscreenCanvasRenderingContext2D",
+  "width": 1262,
+  "height": 704,
+  "running": true,
+  "terminatedOnStop": true,
+  "fullscreenRetainedWorker": true,
+  "version": "0.0.11.1",
+  "functionalTests": {
+    "passed": 64,
+    "failed": 0
+  },
+  "typecheck": "passed: DOM + WebWorker",
+  "productionBuild": "passed",
+  "canvasLayers": 2,
+  "sameDedicatedWorker": true,
+  "fallingSnowFpsLimiter": "unchanged",
+  "buttonGeometryUpdates": "immediate redraw of button Canvas only; zero physics time advance",
+  "loadUnpackedPath": "C:\\projects\\snow-tab-worker\\dist"
+}

@@ -1,0 +1,16 @@
+{
+  "version": "0.0.11",
+  "scope": "12 synthetic geometry commands during real YouTube scrolling in a temporary instrumented extension copy",
+  "measurement": "command send to start of Worker Canvas clearRect; excludes DOM measurement and compositor presentation",
+  "before": {
+    "medianMs": 43.4498291015625,
+    "maximumMs": 91.999755859375
+  },
+  "after": {
+    "medianMs": 9.6500244140625,
+    "maximumMs": 30.89990234375,
+    "transportMinimumMs": 0.199951171875,
+    "transportMaximumMs": 1.7001953125
+  },
+  "strict10MsOrOneFrameGuarantee": false
+}

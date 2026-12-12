@@ -1,0 +1,85 @@
+{
+  "work": [
+    {
+      "kind": "regular",
+      "ms": 23.299999997019768,
+      "checks": 858
+    },
+    {
+      "kind": "regular",
+      "ms": 5.100000001490116,
+      "checks": 0
+    },
+    {
+      "kind": "positions",
+      "ms": 2.7999999970197678,
+      "checks": 0
+    },
+    {
+      "kind": "regular",
+      "ms": 3.4000000059604645,
+      "checks": 0
+    },
+    {
+      "kind": "positions",
+      "ms": 2.5,
+      "checks": 0
+    },
+    {
+      "kind": "regular",
+      "ms": 2.7999999970197678,
+      "checks": 0
+    },
+    {
+      "kind": "positions",
+      "ms": 2.9000000059604645,
+      "checks": 0
+    },
+    {
+      "kind": "regular",
+      "ms": 4,
+      "checks": 0
+    },
+    {
+      "kind": "positions",
+      "ms": 2.600000001490116,
+      "checks": 0
+    },
+    {
+      "kind": "regular",
+      "ms": 3.2999999970197678,
+      "checks": 0
+    },
+    {
+      "kind": "positions",
+      "ms": 3.399999998509884,
+      "checks": 0
+    },
+    {
+      "kind": "regular",
+      "ms": 0,
+      "checks": 0
+    },
+    {
+      "kind": "positions",
+      "ms": 4.600000001490116,
+      "checks": 0
+    },
+    {
+      "kind": "regular",
+      "ms": 0,
+      "checks": 0
+    },
+    {
+      "kind": "regular",
+      "ms": 4.299999997019768,
+      "checks": 0
+    },
+    {
+      "kind": "regular",
+      "ms": 43.900000005960464,
+      "checks": 0
+    }
+  ],
+  "stale": []
+}

@@ -1,0 +1,86 @@
+[
+  {
+    "seq": 0,
+    "parentToHost": 8.800048828125,
+    "hostToWorker": 2.89990234375,
+    "workerToDraw": 27.89990234375,
+    "total": 39.599853515625
+  },
+  {
+    "seq": 1,
+    "parentToHost": 23.999755859375,
+    "hostToWorker": 2.300048828125,
+    "workerToDraw": 12,
+    "total": 38.2998046875
+  },
+  {
+    "seq": 2,
+    "parentToHost": 26.39990234375,
+    "hostToWorker": 1.999755859375,
+    "workerToDraw": 8.300048828125,
+    "total": 36.69970703125
+  },
+  {
+    "seq": 3,
+    "parentToHost": 44.5,
+    "hostToWorker": 2.699951171875,
+    "workerToDraw": 40.199951171875,
+    "total": 87.39990234375
+  },
+  {
+    "seq": 4,
+    "parentToHost": 45.60009765625,
+    "hostToWorker": 1.7998046875,
+    "workerToDraw": 4.10009765625,
+    "total": 51.5
+  },
+  {
+    "seq": 5,
+    "parentToHost": 22.099853515625,
+    "hostToWorker": 1.800048828125,
+    "workerToDraw": 18.39990234375,
+    "total": 42.2998046875
+  },
+  {
+    "seq": 6,
+    "parentToHost": 27.69970703125,
+    "hostToWorker": 0.60009765625,
+    "workerToDraw": 10.199951171875,
+    "total": 38.499755859375
+  },
+  {
+    "seq": 7,
+    "parentToHost": 29.699951171875,
+    "hostToWorker": 1.699951171875,
+    "workerToDraw": 60.599853515625,
+    "total": 91.999755859375
+  },
+  {
+    "seq": 8,
+    "parentToHost": 37.89990234375,
+    "hostToWorker": 2,
+    "workerToDraw": 10.400146484375,
+    "total": 50.300048828125
+  },
+  {
+    "seq": 9,
+    "parentToHost": 31.39990234375,
+    "hostToWorker": 2.10009765625,
+    "workerToDraw": 11.099853515625,
+    "total": 44.599853515625
+  },
+  {
+    "seq": 10,
+    "parentToHost": 30.19970703125,
+    "hostToWorker": 1.900146484375,
+    "workerToDraw": 16.89990234375,
+    "total": 48.999755859375
+  },
+  {
+    "seq": 11,
+    "parentToHost": 27.2998046875,
+    "hostToWorker": 2.10009765625,
+    "workerToDraw": 10.599853515625,
+    "total": 39.999755859375
+  }
+]

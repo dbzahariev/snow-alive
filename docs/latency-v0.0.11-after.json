@@ -1,0 +1,74 @@
+[
+  {
+    "seq": 0,
+    "transport": 0.39990234375,
+    "workerToDraw": 30.5,
+    "total": 30.89990234375
+  },
+  {
+    "seq": 1,
+    "transport": 0.300048828125,
+    "workerToDraw": 7.699951171875,
+    "total": 8
+  },
+  {
+    "seq": 2,
+    "transport": 0.500244140625,
+    "workerToDraw": 20.39990234375,
+    "total": 20.900146484375
+  },
+  {
+    "seq": 3,
+    "transport": 0.2001953125,
+    "workerToDraw": 10.099853515625,
+    "total": 10.300048828125
+  },
+  {
+    "seq": 4,
+    "transport": 0.199951171875,
+    "workerToDraw": 3.60009765625,
+    "total": 3.800048828125
+  },
+  {
+    "seq": 5,
+    "transport": 0.300048828125,
+    "workerToDraw": 8.199951171875,
+    "total": 8.5
+  },
+  {
+    "seq": 6,
+    "transport": 1.500244140625,
+    "workerToDraw": 16.599853515625,
+    "total": 18.10009765625
+  },
+  {
+    "seq": 7,
+    "transport": 1.099853515625,
+    "workerToDraw": 7.900146484375,
+    "total": 9
+  },
+  {
+    "seq": 8,
+    "transport": 1.300048828125,
+    "workerToDraw": 17.199951171875,
+    "total": 18.5
+  },
+  {
+    "seq": 9,
+    "transport": 0.89990234375,
+    "workerToDraw": 17.900146484375,
+    "total": 18.800048828125
+  },
+  {
+    "seq": 10,
+    "transport": 1.400146484375,
+    "workerToDraw": 3,
+    "total": 4.400146484375
+  },
+  {
+    "seq": 11,
+    "transport": 1.7001953125,
+    "workerToDraw": 6.7998046875,
+    "total": 8.5
+  }
+]

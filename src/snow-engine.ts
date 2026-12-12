@@ -24,6 +24,24 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     return;
   }
   const ctx = context;
+  const buttonCanvas = initial.buttonCanvas;
+  const buttonContext = buttonCanvas.getContext('2d');
+  if (!buttonContext) throw new Error('Button OffscreenCanvas 2D unavailable');
+  const buttonCtx = buttonContext;
+  let visible = initial.visible;
+  let buttonLayerFrames = 0;
+  function drawButtons(seconds = 0): void {
+    if (!visible) return;
+    // Repaint only accumulated button snow. Geometry messages never advance physics
+    // or clear/redraw the snowfall Canvas, and do not wait for its 60 FPS gate.
+    buttonCtx.clearRect(0, 0, width, height);
+    buttonCtx.save();
+    video.protect(buttonCtx);
+    buttonCtx.fillStyle = '#fff';
+    buttons.draw(buttonCtx, seconds);
+    buttonCtx.restore();
+    buttonLayerFrames++;
+  }
   const buttons = createSurfaceRenderer();
   const video = createSurfaceRenderer(true);
   let width = viewport.width;
@@ -152,6 +170,9 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    buttonCanvas.width = canvas.width;
+    buttonCanvas.height = canvas.height;
+    buttonCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
     settledCover = undefined;
     for (let i = 0; i < snow.length; i++) snow[i].x = i / (snow.length - 1) * width;
     for (const flake of flakes) {
@@ -242,30 +263,35 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       spawnElapsed = 0;
     }
     ctx.globalAlpha = 1;
-    buttons?.draw(ctx, seconds);
+    drawButtons(seconds);
     video?.draw(ctx, seconds);
     drawCover(seconds);
     ctx.restore();
     frameId = requestAnimationFrame(animate);
   }
 
-  function updateVisibility(visible: boolean): void {
+  function updateVisibility(nextVisible: boolean): void {
+    visible = nextVisible;
     if (frameId !== undefined) cancelAnimationFrame(frameId);
     frameId = undefined; previousTime = undefined;
-    if (visible) frameId = requestAnimationFrame(animate);
+    if (visible) { drawButtons(); frameId = requestAnimationFrame(animate); }
   }
   resize();
   updateVisibility(initial.visible);
   return {
-    inspect: () => ({renderedFrames, particles:flakes.length, targetCount, elapsed,
+    inspect: () => ({renderedFrames, buttonLayerFrames, buttonContext:buttonCtx.constructor.name, particles:flakes.length, targetCount, elapsed,
       thread: self.constructor.name, context:ctx.constructor.name, width:canvas.width, height:canvas.height,
       running:frameId !== undefined}),
     setParticleCount,
     command(command: Command) {
-      if (command.type === 'resize') { viewport = command; resize(); }
+      if (command.type === 'resize') { viewport = command; resize(); drawButtons(); }
       if (command.type === 'visibility') updateVisibility(command.visible);
       if (command.type === 'count') setParticleCount(command.count);
-      if (command.type === 'surfaces') { buttons.update(command.buttons, command.clearButtons); video.update(command.videos, command.clearVideos); }
+      if (command.type === 'surfaces') {
+        if (command.buttons) buttons.update(command.buttons, command.clearButtons);
+        if (command.videos) video.update(command.videos, command.clearVideos);
+        drawButtons();
+      }
     },
     getTargetParticleCount: () => targetCount,
     stop() {
@@ -279,19 +305,26 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       settledCover = undefined;
       canvas.width = 0;
       canvas.height = 0;
+      buttonCanvas.width = 0;
+      buttonCanvas.height = 0;
     },
   };
 }
 
 let engine: ReturnType<typeof startSnow> | undefined;
-self.onmessage = ({data: command}: MessageEvent<Command>) => {
+let controlPort: MessagePort | undefined;
+function receiveCommand({data: command}: MessageEvent<Command>): void {
  try {
   if (command.type === 'init') {
    if (engine) throw new Error('Already initialized');
    engine = startSnow(command.canvas, command);
    self.postMessage({type:'started', renderer:'worker-offscreen-2d'});
+  } else if (command.type === 'connect') {
+   controlPort?.close(); controlPort = command.port; controlPort.onmessage = receiveCommand;
   } else if (command.type === 'inspect') self.postMessage({type:'stats',...engine?.inspect()});
-  else if (command.type === 'dispose') { engine?.stop(); engine = undefined; self.close(); }
+  else if (command.type === 'dispose') { engine?.stop(); engine = undefined; controlPort?.close(); controlPort = undefined; self.close(); }
   else engine?.command(command);
- } catch (error) { self.postMessage({type:'error', message:String(error)}); engine?.stop(); self.close(); }
+ } catch (error) { self.postMessage({type:'error', message:String(error)}); engine?.stop(); controlPort?.close(); controlPort = undefined; self.close(); }
 };
+
+self.onmessage = receiveCommand;

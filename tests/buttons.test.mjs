@@ -74,6 +74,7 @@ test('scroll, resize, mutations and removal update only the coalesced geometry c
   assert.equal(page.observers().resizes[0].targets.size, 1, 'removed controls must be unobserved');
   const added = button({ left: 400 }); buttons.push(added);
   page.mutate(page.document.documentElement, [{type:'childList',target:page.document.documentElement,addedNodes:[added],removedNodes:[]}]); page.flushLayout();
+  page.flushLayout(); // Newly discovered contours get their independent exposure task.
   assert.equal(snow.land(0, 120, 480, 3), true);
   page.emit('document:scroll');
   snow.stop();
@@ -341,4 +342,91 @@ test('attributed layout shifts below a stationary header do not resample its but
   page.shiftLayout([{left:100,right:260,top:15,bottom:50}]); page.flushLayout();
   assert.equal(hits, 33, 'an actual overlap still checks every contour sample');
   snow.stop();
+});
+
+
+test('continuous document and nested scrolling moves settled snow before deferred occlusion work, while fixed buttons stay anchored', () => {
+  const controls = [button({left:100,top:350}), button({left:400,top:550}), button({left:700,top:80})];
+  const scroller = {
+    computed:{overflowX:'hidden',overflowY:'auto'}, parentElement:null,
+    rect:{left:380,right:600,top:200,bottom:650,width:220,height:450},
+    getBoundingClientRect(){return this.rect;}, contains(element){return element===controls[1];},
+  };
+  controls[1].parentElement=scroller;
+  controls[2].computed.position='fixed';
+  const {page,snow,ctx}=setup(controls);
+  let hits=0;
+  const hit=page.document.elementFromPoint;
+  page.document.elementFromPoint=(...args)=>{hits++;return hit(...args);};
+  for(const control of controls) for(let i=0;i<80;i++) snow.land(control.rect.top-20,control.rect.top,control.rect.left+80,3);
+  snow.draw(ctx,20);
+  const render=()=>{ctx.clearRect();snow.draw(ctx,0);return page.paths().map(path=>path.map(point=>Array.from(point)));};
+  const original=render(); assert.equal(original.length,3);
+  // Match paths by their button's x position: the fixed button is sorted first.
+  const byX=paths=>new Map(paths.map(path=>[path[0][0],path]));
+  const initial=byX(original), queries=page.domReads().queries, beforeHits=hits;
+  for(let frame=1;frame<=20;frame++) {
+    const documentOffset=frame<=10 ? frame*5 : (20-frame)*5;
+    const innerOffset=frame*2;
+    controls[0].rect.top=350-documentOffset;
+    scroller.rect.top=200-documentOffset;scroller.rect.bottom=650-documentOffset;
+    controls[1].rect.top=550-documentOffset-innerOffset;
+    page.emit('document:scroll',{target:page.document});
+    page.emit('document:scroll',{target:scroller});
+    page.flushScroll(); // Deliberately do NOT run timers or finish scrolling.
+    const current=byX(render()); assert.equal(current.size,3);
+    for(const [x,offset] of [[100,-documentOffset],[400,-documentOffset-innerOffset],[700,0]]) {
+      current.get(x).forEach(([px,py],i)=>{
+        assert.equal(px,initial.get(x)[i][0]);
+        assert.ok(Math.abs(py-initial.get(x)[i][1]-offset)<1e-8, 'every intermediate frame must track its own button');
+      });
+    }
+    assert.equal(hits,beforeHits,'native occlusion checks must never run on the positioning path');
+    assert.equal(page.domReads().queries,queries,'scrolling must use cached candidates');
+  }
+  // Visibility/occlusion changes are handled independently without resetting depth history.
+  page.flushLayout();
+  assert.ok(hits>beforeHits,'deferred work still performs exact native occlusion checks');
+  controls[0].visible=false;page.mutate(controls[0]);page.flushLayout();
+  assert.ok(!byX(render()).has(100));
+  const removed=controls[1];removed.isConnected=false;
+  const added=button({left:100,top:350});controls.push(added);
+  page.mutate(page.document.documentElement,[{type:'childList',target:page.document.documentElement,addedNodes:[added],removedNodes:[removed]}]);page.flushLayout();
+  const remaining=byX(render());assert.ok(!remaining.has(100));assert.ok(!remaining.has(400));assert.ok(remaining.has(700));
+  snow.stop();assert.equal(page.pendingLayout(),0);
+});
+
+
+test('Worker redraws only the button layer during continuous scrolling between capped snowfall frames', () => {
+  const control=button({left:0,top:180,width:1000,radius:'12px'});
+  const page=tab({buttons:[control]});page.click();
+  for(let frame=0;frame<=80;frame++)page.tick(frame*100);
+  assert.ok(page.buttonPaths().length>0,'real particle collisions must accumulate visible button snow');
+  const original=page.buttonPaths().map(path=>path.map(point=>Array.from(point)));
+  const before=page.work(),cover=page.cover(),buttonRenders=page.buttonWork().renders;
+  for(let step=1;step<=20;step++) {
+    const offset=step<=10 ? step*4 : (20-step)*4;
+    control.rect.top=180+offset;
+    page.emit('document:scroll');page.flushScroll();
+    assert.deepEqual(page.work(),before,'position messages must never redraw or integrate falling flakes');
+    assert.deepEqual(page.cover(),cover,'bottom accumulation must not be redrawn by scroll messages');
+    assert.equal(page.frames.size,1,'scroll must not schedule extra animation loops');
+    const moved=page.buttonPaths();assert.equal(moved.length,original.length);
+    moved.forEach((path,j)=>path.forEach(([x,y],i)=>{
+      assert.equal(x,original[j][i][0]);assert.ok(Math.abs(y-original[j][i][1]-offset)<1e-8);
+    }));
+  }
+  assert.equal(page.buttonWork().renders,buttonRenders+20);
+  page.tick(8001);assert.deepEqual(page.work(),before,'a geometry redraw must not bypass the snowfall FPS limiter');
+  page.window.innerWidth=500;page.emit('window:resize');
+  assert.equal(page.backingBuffers()[1].width,1000);
+  control.isConnected=false;page.mutate();page.flushLayout();
+  assert.equal(page.buttonPaths().length,0,'removal must clear the independent layer without a particle frame');
+  const paints=page.buttonWork().renders;
+  page.document.hidden=true;page.emit('document:visibilitychange');
+  page.update({buttonSnow:false});
+  assert.equal(page.buttonWork().renders,paints,'hidden tabs must not repaint the independent layer');
+  page.update({enabled:false});
+  for(const canvas of page.backingBuffers()){assert.equal(canvas.width,0);assert.equal(canvas.height,0);}
+  assert.equal(page.frames.size,0);assert.equal(page.pendingLayout(),0);
 });

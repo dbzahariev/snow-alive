@@ -5,12 +5,13 @@ export interface DomBatch {
   events: Event[];
   resized: Set<Element>;
   all: boolean;
+  scrollPositionsHandled?: boolean;
   rescan?: boolean;
   exposureAll?: boolean;
   exposureAreas?: Array<{ left: number; right: number; top: number; bottom: number }>;
 }
 
-type Consumer = { read(batch: DomBatch): (() => void); targets(): Iterable<Element>; video: boolean };
+type Consumer = { read(batch: DomBatch): (() => void); targets(): Iterable<Element>; video: boolean; scroll?(batch: DomBatch): (() => void) };
 
 /** One event source per tab. Callbacks collect signals; flush reads every cache
  * before committing any of them. No Canvas or layout writes happen here. */
@@ -35,6 +36,7 @@ export function createDomCoordinator(canvas: HTMLCanvasElement) {
   let shifts: PerformanceObserver | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let batch = empty();
+  let scrollQueued = false;
   const observed = new Set<Element>();
   const motion = new Map<EventTarget, Set<string>>();
   const frames = new Map<Document, MutationObserver>();
@@ -69,6 +71,22 @@ export function createDomCoordinator(canvas: HTMLCanvasElement) {
     }
     if (!event || event.type === 'visibilitychange') { batch.all = true; batch.rescan = true; }
     else batch.events.push(event);
+    if (event?.type === 'scroll') {
+      if (!scrollQueued) {
+        scrollQueued = true;
+        queueMicrotask(() => {
+          scrollQueued = false;
+          if (document.hidden || !consumers.size) return;
+          rects = new WeakMap(); styles = new WeakMap();
+          occlusion.invalidate([], false);
+          const positions: DomBatch = { ...empty(), events: batch.events.filter(event => event.type === 'scroll') };
+          const commits = [...consumers].filter(consumer => consumer.scroll).map(consumer => consumer.scroll!(positions));
+          for (const commit of commits) commit();
+          batch.scrollPositionsHandled = true;
+          for (const notify of flushed) notify();
+        });
+      }
+    }
     schedule();
   }
   function connect(): void {
@@ -159,6 +177,7 @@ export function createDomCoordinator(canvas: HTMLCanvasElement) {
     rect,
     style,
     exposure: occlusion.test,
+    notifyGeometry() { for (const notify of flushed) notify(); },
     subscribe(consumer: Consumer) {
       consumers.add(consumer); if (!observer) connect(); else listeners(); batch.all = true; schedule();
       return () => { consumers.delete(consumer); if (!consumers.size) disconnect(); else { listeners(); syncTargets(); } };

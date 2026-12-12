@@ -19,6 +19,7 @@ interface Sample {
   target: number;
   depth: number;
   exposed: boolean;
+  occlusionExposed?: boolean;
 }
 
 interface Surface {
@@ -79,6 +80,39 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
   let history = new WeakMap<HTMLElement, { samples: Sample[]; profile: number[] }>();
   let stopped = false;
   let revision = 0;
+  const exposureQueue = new Map<HTMLElement, Surface>();
+  let exposureTimer: ReturnType<typeof setTimeout> | undefined;
+  function scheduleExposure(): void {
+    if (exposureTimer !== undefined || !exposureQueue.size || stopped || document.hidden) return;
+    exposureTimer = setTimeout(checkExposure, 16);
+  }
+  function checkExposure(): void {
+    exposureTimer = undefined;
+    if (stopped || document.hidden) return;
+    // One contour per task: never put all native hit tests back on the scroll path.
+    const entry = exposureQueue.entries().next().value;
+    if (!entry) return;
+    const [element, surface] = entry;
+    exposureQueue.delete(element);
+    if (element.isConnected && cache.get(element) === surface) {
+      const [left, right, top, bottom] = surface.clip.split('|').map(Number);
+      // Exact native checks avoid rebuilding a page-wide occlusion index in a background task.
+      const exposure = (x: number, y: number): boolean => {
+        const hit = document.elementFromPoint(x, y);
+        return !!hit && (hit === surface.boxElement || surface.boxElement.contains(hit));
+      };
+      let changed = false;
+      for (const sample of surface.samples) {
+        const inside = sample.x >= left && sample.x <= right && sample.base >= top && sample.base < bottom;
+        const occlusionExposed = inside && exposure(sample.x, sample.base + 1);
+        changed ||= sample.exposed !== occlusionExposed;
+        sample.occlusionExposed = occlusionExposed;
+        sample.exposed = occlusionExposed;
+      }
+      if (changed) { revision++; coordinator.notifyGeometry(); }
+    }
+    scheduleExposure();
+  }
   let initial = true;
   let candidates: HTMLElement[] = [];
   const sources = new Set<HTMLElement>();
@@ -103,6 +137,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
   }
   function read(batch: DomBatch): () => void {
     if (stopped) return () => {};
+    if (!video && batch.scrollPositionsHandled && !batch.all && !batch.mutations.length && !batch.resized.size &&
+        batch.events.every(event => event.type === 'scroll')) return () => {};
     if (!initial && video && !batch.all && !batch.mutations.length && !batch.resized.size &&
         batch.events.every(event => ['pointerover', 'pointerout', 'focusin', 'focusout'].includes(event.type))) return () => {};
     const before = new Set(sources);
@@ -180,12 +216,12 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
     const topologyChanged = surfaces.some(surface => !live.has(surface.element)) || [...sources].some(element => !before.has(element));
     const frameReloaded = video && batch.events.some(event => event.type === 'load' && (event.target as Element | null)?.tagName === 'IFRAME');
     if (!initial && !affected.size && !topologyChanged && !frameReloaded) return () => {};
-    const next = refresh();
+    const next = refresh(!video && !initial);
     initial = false; affected.clear(); exposureAreas = []; allExposure = false;
     return () => { if (!stopped) { surfaces = next; revision++; } };
   }
 
-  function refresh(): Surface[] {
+  function refresh(deferExposure = false): Surface[] {
     const next: Surface[] = [];
     if (!video) buttonRegions = [];
     const viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
@@ -267,10 +303,10 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
         cache.set(element, previousSurface); next.push(previousSurface); continue;
       }
       const profile = previous?.profile ?? createProfile();
-      const samples = previous?.samples ?? Array.from({ length: sampleCount }, () =>
+      const samples: Sample[] = previous?.samples ?? Array.from({ length: sampleCount }, () =>
         ({ x: 0, base: 0, ceiling: 0, target: 0, depth: 0, exposed: false }));
       let visible = false;
-      const exposure = resample ? coordinator.exposure(boxElement, { left: rect.left, right: rect.right,
+      const exposure = resample && !deferExposure ? coordinator.exposure(boxElement, { left: rect.left, right: rect.right,
         top: rect.top - 0.5, bottom: rect.top + Math.max(tl.y, tr.y) + 1 }, exactExposure ? 'none' : style.pointerEvents) : undefined;
       for (let i = 0; i < samples.length; i++) {
         const localX = i / (samples.length - 1) * rect.width;
@@ -283,8 +319,9 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
         const sample = samples[i];
         sample.x = rect.left + localX;
         sample.base = rect.top + curve - 0.5;
-        const exposed = resample ? sample.x >= clipLeft && sample.x <= clipRight && sample.base >= clipTop &&
-          sample.base < clipBottom && exposure!(sample.x, sample.base + 1) : sample.exposed;
+        const inside = sample.x >= clipLeft && sample.x <= clipRight && sample.base >= clipTop && sample.base < clipBottom;
+        if (resample && !deferExposure) sample.occlusionExposed = inside && exposure!(sample.x, sample.base + 1);
+        const exposed = resample ? inside && (sample.occlusionExposed ?? sample.exposed) : sample.exposed;
         // Occlusion and transient styles must never erase the accumulated history.
         sample.ceiling = Math.min(6, rect.height * 0.18) * profile[i];
         sample.exposed = exposed;
@@ -308,8 +345,11 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
       const surface: Surface = unchanged ? previousSurface : { element, boxElement, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
         samples, profile, outside, bounds, masks: [], corners: cornerValues.join('|'), viewportWidth, viewportHeight, clip };
       if (resample) surface.settled = undefined;
+      if (deferExposure) exposureQueue.set(element, surface);
+      else exposureQueue.delete(element);
       cache.set(element, surface); next.push(surface);
     }
+    if (deferExposure) scheduleExposure();
     const changed = next.length !== surfaces.length || next.some(surface => !surfaces.includes(surface));
     if (!changed) return surfaces;
     for (const surface of next) {
@@ -350,7 +390,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
     } else allExposure = true;
   }
 
-  const unsubscribe = coordinator.subscribe({ read, video, targets: () => surfaces.flatMap(surface => [surface.element, surface.boxElement]) });
+  const unsubscribe = coordinator.subscribe({ read, video,
+    ...(!video ? { scroll: (batch: DomBatch) => initial ? () => {} : read(batch) } : {}), targets: () => surfaces.flatMap(surface => [surface.element, surface.boxElement]) });
   if (!shared) coordinator.flush();
 
   return {
@@ -366,6 +407,8 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
     },
     stop(): void {
       stopped = true;
+      if (exposureTimer !== undefined) clearTimeout(exposureTimer);
+      exposureTimer = undefined; exposureQueue.clear();
       unsubscribe();
       if (video) coordinator.watchFrames([]);
       if (!shared) coordinator.stop();

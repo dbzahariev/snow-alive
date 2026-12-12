@@ -313,3 +313,16 @@ test('rounded video corners retain precise native exposure while the complete pl
   assert.equal(probe.snow.land(0, 120, 300, 3), false);
   probe.snow.stop(); assert.equal(page.listenerCount(), 0);
 });
+
+
+test('independent button Canvas uses the existing video mask and updates it without repainting snowfall', () => {
+  const video=media();const page=tab({videos:[video]});page.click();page.tick(0);
+  assert.equal(page.buttonClips().length,1);
+  assert.equal(page.buttonClips()[0].path,page.clips()[0].path,'both layers must share the exact same video protection mask');
+  const work=page.work();
+  video.rect.top=200;page.emit('document:scroll');page.flushScroll();page.flushLayout();
+  assert.equal(page.buttonClips()[0].path.rounded[1],200);
+  assert.deepEqual(page.work(),work,'updating the button layer mask must not force a snowfall frame');
+  page.update({videoProtection:false});assert.equal(page.buttonClips().length,0);
+  page.update({enabled:false});
+});

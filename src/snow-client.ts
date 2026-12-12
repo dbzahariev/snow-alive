@@ -6,18 +6,25 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  const token = crypto.randomUUID();
  const origin = `chrome-extension://${chrome.runtime.id}`;
  let ready = false, stopped = false;
+ let controlPort: MessagePort | undefined;
  let fullscreenSnow = options.fullscreenSnow, fullscreenPaused = false, popover = false;
  const dom = createDomCoordinator(canvas as unknown as HTMLCanvasElement);
  let buttons = options.buttonSnow ? createButtonSnow(canvas as unknown as HTMLCanvasElement, false, dom) : undefined;
  let video = options.videoProtection ? createButtonSnow(canvas as unknown as HTMLCanvasElement, true, dom) : undefined;
  const viewport = () => ({width:window.innerWidth,height:window.innerHeight,ratio:window.devicePixelRatio || 1});
- function send(command:unknown) { if (ready) canvas.contentWindow?.postMessage({snowtab:token,command}, origin); }
+ function send(command:unknown) {
+ if (!ready) return;
+ if (controlPort) controlPort.postMessage(command);
+ else canvas.contentWindow?.postMessage({snowtab:token,command}, origin);
+ }
  let lastButtons: unknown, lastVideo: unknown;
  function geometry() {
  const b = buttons ? `${buttons.revision()}` : 'off', v = video ? `${video.revision()}` : 'off';
  if (!ready || (b === lastButtons && v === lastVideo)) return;
+ const buttonChanged = b !== lastButtons, videoChanged = v !== lastVideo;
  lastButtons=b; lastVideo=v;
- send({type:'surfaces',buttons:buttons?.snapshot() ?? [],videos:video?.snapshot() ?? [], clearButtons:!buttons, clearVideos:!video}); }
+ send({type:'surfaces',...(buttonChanged ? {buttons:buttons?.snapshot() ?? [],clearButtons:!buttons} : {}),
+ ...(videoChanged ? {videos:video?.snapshot() ?? [],clearVideos:!video} : {})}); }
  const unsubscribe = dom.onFlush(geometry);
  function resize() {
  canvas.style.setProperty('width', `${window.innerWidth}px`, 'important');
@@ -53,7 +60,12 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  function receive(event:MessageEvent) {
  if (event.source !== canvas.contentWindow || event.origin !== origin || event.data?.snowtab !== token) return;
  if (event.data.type === 'ready' && !ready) {
- ready = true; send({type:'init',...viewport(),count,visible:!document.hidden && !fullscreenPaused}); lastButtons=undefined; lastVideo=undefined; dom.flush(); geometry();
+ ready = true; send({type:'init',...viewport(),count,visible:!document.hidden && !fullscreenPaused});
+ // Bootstrap once through the extension document; subsequent commands bypass its event queue.
+ const channel = new MessageChannel();
+ canvas.contentWindow?.postMessage({snowtab:token,command:{type:'connect',port:channel.port2}}, origin, [channel.port2]);
+ controlPort = channel.port1;
+ lastButtons=undefined; lastVideo=undefined; dom.flush(); geometry();
  } else if (event.data.type === 'started') {
  clearTimeout(timeout); canvas.dataset.renderer = 'worker-offscreen-2d';
  } else if (event.data.type === 'error') { console.error('SnowTab WORKER stopped; no main-thread fallback:',event.data.message); stop(); }
@@ -61,6 +73,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  function stop() {
  if(stopped) return; stopped=true;
  clearTimeout(timeout); send({type:'dispose'}); ready=false;
+ controlPort?.close(); controlPort=undefined;
  unsubscribe(); buttons?.stop(); video?.stop(); dom.stop();
  window.removeEventListener('message',receive); window.removeEventListener('resize',resize); window.removeEventListener('pagehide',stop);
  document.removeEventListener('visibilitychange',updateVisibility); document.removeEventListener('fullscreenchange',placeCanvas);

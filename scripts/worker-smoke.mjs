@@ -97,6 +97,8 @@ try {
   const drawing = await inspect();
   assert.equal(drawing.thread,'DedicatedWorkerGlobalScope');
   assert.equal(drawing.context,'OffscreenCanvasRenderingContext2D');
+  assert.equal(drawing.buttonContext,'OffscreenCanvasRenderingContext2D');
+  assert.ok(drawing.buttonLayerFrames > first.buttonLayerFrames);
   assert.ok(drawing.renderedFrames > first.renderedFrames);
   assert.ok(drawing.elapsed > first.elapsed);
   await evaluate('snowTab.update({count:10,buttonSnow:false,videoProtection:false,fullscreenSnow:true})');

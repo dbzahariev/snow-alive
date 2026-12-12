@@ -153,7 +153,7 @@ test('popup displays actual state, updates on input, and keeps latest response',
 
 test('manifest and popup declare only requested permissions and accessible slider bounds', () => {
   const manifest = JSON.parse(readFileSync(new URL('../dist/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.version, '0.0.10');
+  assert.equal(manifest.version, '0.0.11.1');
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.equal(manifest.action.default_popup, 'popup.html');
   const html = readFileSync(new URL('../dist/popup.html', import.meta.url), 'utf8');
@@ -183,4 +183,20 @@ test('independent default-on preferences persist, apply globally to running tabs
   assert.equal(state.fullscreenSnow, true);
   assert.equal(await app.send({ type: 'snowtab:update', tabId: 1, fullscreenSnow: 'yes' }), undefined);
   assert.equal(await app.send({ type: 'snowtab:update', tabId: 1, videoProtection: 'yes' }), undefined);
+});
+
+
+test('running tab sends commands straight to the Worker port after one iframe bootstrap', () => {
+  const page=tab();page.click();page.tick(0);
+  assert.equal(page.transport().hostMessages,2,'only init and channel transfer pass through the iframe');
+  const before=page.transport();
+  page.update({count:70});
+  for(let i=0;i<5;i++){page.emit('document:scroll');page.flushScroll();page.tick((i+1)*17);}
+  page.update({buttonSnow:false});
+  page.document.hidden=true;page.emit('document:visibilitychange');
+  assert.equal(page.frames.size,0);
+  assert.equal(page.transport().hostMessages,before.hostMessages,'updates must bypass the iframe message queue');
+  assert.ok(page.transport().portMessages>before.portMessages);
+  page.update({enabled:false});
+  assert.equal(page.nodes.size,0);assert.equal(page.frames.size,0);assert.equal(page.listenerCount(),0);
 });

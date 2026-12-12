@@ -1,0 +1,47 @@
+{
+  "version": "0.0.11.1",
+  "functionalTests": {
+    "passed": 64,
+    "failed": 0
+  },
+  "typecheck": "passed",
+  "productionBuild": "passed",
+  "fallingSnowFpsLimiter": "unchanged",
+  "sameWorker": true,
+  "additionalDomScansOrMainThreadScrollWork": false,
+  "targetedTest": "20 intermediate position changes repaint only the button layer; particle render/math counts and the pending particle animation callback remain unchanged",
+  "measurement": "Actual wheel input, actual surface snapshots, real Worker and composited headless PNG frames using diagnostic-only seeded snow and position marker",
+  "limitations": "Compositor screenshots are not physical display measurements. The removed Worker FPS wait does not eliminate native input dispatch or compositor latency.",
+  "stages": {
+    "scrollToSend": {
+      "samples": 12,
+      "medianMs": 0.6,
+      "maximumMs": 2.3
+    },
+    "transport": {
+      "samples": 12,
+      "medianMs": 0.7,
+      "maximumMs": 1.1
+    },
+    "receiveToButtonDraw": {
+      "samples": 12,
+      "medianMs": 0.3,
+      "maximumMs": 0.8
+    },
+    "drawToCapturedFrame": {
+      "samples": 12,
+      "medianMs": 11.924,
+      "maximumMs": 24.933
+    },
+    "relativeVisualLag": {
+      "samples": 12,
+      "medianMs": 13.889,
+      "maximumMs": 27.714
+    },
+    "inputToCapturedSnow": {
+      "samples": 12,
+      "medianMs": 22.417,
+      "maximumMs": 35.633
+    }
+  }
+}

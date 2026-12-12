@@ -1,0 +1,27 @@
+{
+  "extensionId": "bchlffakhgapadbcncaoggaogboaaghm",
+  "renderer": "worker-offscreen-2d",
+  "dedicatedWorker": true,
+  "workerHasDOM": false,
+  "renderedFrames": 11,
+  "particles": 150,
+  "targetCount": 150,
+  "elapsed": 0.19449999999999998,
+  "thread": "DedicatedWorkerGlobalScope",
+  "context": "OffscreenCanvasRenderingContext2D",
+  "width": 1262,
+  "height": 704,
+  "running": true,
+  "terminatedOnStop": true,
+  "fullscreenRetainedWorker": true,
+  "version": "0.0.11",
+  "typecheck": "passed: DOM + WebWorker",
+  "productionBuild": "passed",
+  "functionalTests": {
+    "total": 62,
+    "passed": 62,
+    "failed": 0
+  },
+  "commandTransport": "direct MessageChannel after iframe bootstrap",
+  "animationAnd60FpsLimiter": "unchanged"
+}
