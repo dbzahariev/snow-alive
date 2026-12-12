@@ -28,7 +28,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     workerCanvas = {getContext:()=>contextAvailable ? context : null};
     workerButtonCanvas = {getContext:()=>contextAvailable ? buttonContext : null};
     const self = {postMessage(message) { const frame = nodes.get('snowtab-canvas'); for(const fn of events.get('window:message') ?? []) fn({source:frame?.contentWindow,origin:'chrome-extension://worker-test',data:{snowtab:'test-token',...message}}); },close(){frames.clear();}};
-    workerWorld = createContext({self,Math:math,Path2D,requestAnimationFrame:fn=>{frames.set(++nextFrame,fn);return nextFrame;},cancelAnimationFrame:id=>frames.delete(id)});
+    workerWorld = createContext({self,Math:math,Path2D,OffscreenCanvas,requestAnimationFrame:fn=>{frames.set(++nextFrame,fn);return nextFrame;},cancelAnimationFrame:id=>frames.delete(id)});
     runInContext(workerCode,workerWorld);
     data = {...data,canvas:workerCanvas,buttonCanvas:workerButtonCanvas};
    }
@@ -42,6 +42,20 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   let paths = [];
   let clips = [];
   const gradients = [];
+  let images=[];
+  const textures=[];
+  class OffscreenCanvas {
+    constructor(width,height) {
+      this.width=width;this.height=height;this.commands=[];textures.push(this);
+      this.paint={};
+      for(const name of ['save','restore','beginPath','moveTo','lineTo','quadraticCurveTo','closePath','clip','fillRect','stroke'])
+        this.paint[name]=(...args)=>this.commands.push([name,...args]);
+      for(const name of ['createLinearGradient','createRadialGradient']) this.paint[name]=(...args)=>{
+        const stops=[];this.commands.push([name,...args,stops]);return {addColorStop(...stop){stops.push(stop);}};
+      };
+    }
+    getContext(){return this.paint;}
+  }
   let crystals = [], rotations = [], positions = [], projections = [];
   let buttonPaths = [], buttonClips = [], buttonCover = [], buttonRenders = 0;
   let queries = 0;
@@ -84,8 +98,9 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     roundRect(...args) { this.rounded = args; }
   }
   const context = {
+    drawImage(...args){images.push(args);},
     createLinearGradient(...coordinates) { const stops=[];const gradient={coordinates,stops,addColorStop(...stop){stops.push(stop);}};gradients.push(gradient);return gradient; },
-    transform(...matrix) { projections.push(matrix); }, setTransform() {}, translate(x,y) { positions.push([x,y]); }, rotate(angle) { rotations.push(angle); }, scale() {}, stroke(path) { crystals.push(path); }, clearRect() { crystals=[];rotations=[];positions=[];projections=[]; renders++; arcs = []; cover = []; opacities = []; paths = []; clips = []; },
+    transform(...matrix) { projections.push(matrix); }, setTransform() {}, translate(x,y) { positions.push([x,y]); }, rotate(angle) { rotations.push(angle); }, scale() {}, stroke(path) { crystals.push(path); }, clearRect() { images=[];crystals=[];rotations=[];positions=[];projections=[]; renders++; arcs = []; cover = []; opacities = []; paths = []; clips = []; },
     beginPath() { cover = []; },
     fill(path) { if (path) cover = path.points; if (cover.length) paths.push(cover); },
     save() {}, restore() {}, clip(path, rule) { clips.push({ path, rule }); },
@@ -162,6 +177,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     evaluate(source) { return runInContext(source, world); },
     cover() { return cover; },
     gradients:()=>gradients,
+    images:()=>images, textures:()=>textures,
     crystals:()=>({shapes:crystals,rotations,positions,projections}),
     opacities() { return opacities; },
     pathCount() { return pathCount; },
