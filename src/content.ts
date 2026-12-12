@@ -8,13 +8,14 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
   let engine: SnowEngine | undefined;
   let canvas: HTMLIFrameElement | undefined;
   let count = 20;
-  const options: SnowOptions = { buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false };
+  const options: SnowOptions = { accumulationSpeed: 1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false };
 
   function settingsChanged(changes: Record<string, chrome.storage.StorageChange>, area: string): void {
     if (area !== 'local') return;
     for (const key of ['buttonSnow', 'videoProtection', 'fullscreenSnow', 'realisticSnow', 'winterScenery'] as const) {
       if (typeof changes[key]?.newValue === 'boolean') options[key] = changes[key].newValue;
     }
+    if (typeof changes.accumulationSpeed?.newValue === 'number') options.accumulationSpeed = Math.max(0,Math.min(3,Math.round(changes.accumulationSpeed.newValue*10)/10));
     engine?.setOptions(options);
   }
 
@@ -34,6 +35,7 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
     getState,
     update(update) {
       getState();
+      if (typeof update.accumulationSpeed === 'number' && Number.isFinite(update.accumulationSpeed)) options.accumulationSpeed = Math.max(0,Math.min(3,Math.round(update.accumulationSpeed*10)/10));
       if (typeof update.buttonSnow === 'boolean') options.buttonSnow = update.buttonSnow;
       if (typeof update.videoProtection === 'boolean') options.videoProtection = update.videoProtection;
       if (typeof update.winterScenery === 'boolean') options.winterScenery = update.winterScenery;

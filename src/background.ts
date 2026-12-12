@@ -10,11 +10,15 @@ function validCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 10 && value <= 150 && value % 10 === 0;
 }
 
+function validSpeed(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 3 && Math.abs(value*10-Math.round(value*10)) < 1e-8;
+}
+
 async function handle(request: SnowRequest): Promise<SnowResponse> {
   try {
-    const saved = await chrome.storage.local.get({ particleCount: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false });
+    const saved = await chrome.storage.local.get({ particleCount: 20, accumulationSpeed: 1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false });
     const preferred = validCount(saved.particleCount) ? saved.particleCount : 20;
-    const options = { buttonSnow: typeof saved.buttonSnow === 'boolean' ? saved.buttonSnow : true,
+    const options = { accumulationSpeed: validSpeed(saved.accumulationSpeed) ? saved.accumulationSpeed : 1, buttonSnow: typeof saved.buttonSnow === 'boolean' ? saved.buttonSnow : true,
       videoProtection: typeof saved.videoProtection === 'boolean' ? saved.videoProtection : true,
       winterScenery: typeof saved.winterScenery === 'boolean' ? saved.winterScenery : false,
       realisticSnow: typeof saved.realisticSnow === 'boolean' ? saved.realisticSnow : false,
@@ -25,6 +29,7 @@ async function handle(request: SnowRequest): Promise<SnowResponse> {
       await chrome.scripting.executeScript({ target, files: ['content.js'] });
     }
     if (request.type === 'snowtab:update') {
+      if (request.accumulationSpeed !== undefined) options.accumulationSpeed = request.accumulationSpeed;
       if (request.buttonSnow !== undefined) options.buttonSnow = request.buttonSnow;
       if (request.videoProtection !== undefined) options.videoProtection = request.videoProtection;
       if (request.winterScenery !== undefined) options.winterScenery = request.winterScenery;
@@ -55,6 +60,7 @@ chrome.runtime.onMessage.addListener((request: SnowRequest, sender, sendResponse
   if (sender.id !== chrome.runtime.id || !request ||
       !['snowtab:get', 'snowtab:update'].includes(request.type) ||
       !Number.isInteger(request.tabId) || request.tabId < 0 ||
+      (request.accumulationSpeed !== undefined && !validSpeed(request.accumulationSpeed)) ||
       (request.count !== undefined && !validCount(request.count)) ||
       (request.buttonSnow !== undefined && typeof request.buttonSnow !== 'boolean') ||
       (request.videoProtection !== undefined && typeof request.videoProtection !== 'boolean') ||

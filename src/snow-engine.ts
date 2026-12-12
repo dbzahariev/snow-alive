@@ -17,6 +17,7 @@ import type { Command } from './worker-protocol';
 
 function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'init'}>) {
   const count = initial.count;
+  let accumulationSpeed = initial.accumulationSpeed;
   let viewport = {width:initial.width, height:initial.height, ratio:initial.ratio};
   const context = canvas.getContext('2d');
   if (!context) {
@@ -126,6 +127,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   const maxDepth = 30; // CSS pixels, independent of devicePixelRatio.
 
   function deposit(x: number, radius: number): void {
+    if (accumulationSpeed === 0) return;
     const spread = 24 + radius * 8;
     for (let i = 0; i < snow.length; i++) {
       const sample = snow[i];
@@ -133,7 +135,8 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       const distance = (sample.x - x) / spread;
       const amount = (0.25 + radius * 0.15) * Math.exp(-distance * distance / 2);
       // Each position approaches its own persistent ceiling; valleys never fill flat.
-      sample.target += amount * (1 - sample.target / sample.ceiling);
+      const unit=amount/sample.ceiling;
+      sample.target += (sample.ceiling-sample.target) * (accumulationSpeed === 1 ? unit : 1-Math.pow(Math.max(0,1-unit),accumulationSpeed));
       settledCover = undefined; winterCover = undefined;
     }
   }
@@ -357,8 +360,8 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
         flake.x = ((flake.x + flake.radius) % span + span) % span - flake.radius;
       }
       flake.y += flake.speed * seconds;
-      const onVideo = video?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius) ?? false;
-      const onButton = !onVideo && (buttons?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius) ?? false);
+      const onVideo = video?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, accumulationSpeed) ?? false;
+      const onButton = !onVideo && (buttons?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, accumulationSpeed) ?? false);
       // Only flakes near the bottom need a surface-profile lookup.
       if (onVideo || onButton || (flake.y + flake.radius >= height - (winterScenery ? 52 : maxDepth) &&
           flake.y + flake.radius >= height - surfaceDepth(flake.x))) {
@@ -411,6 +414,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       if (command.type === 'visibility') updateVisibility(command.visible);
       if (command.type === 'scenery') { winterScenery = command.winterScenery; settledCover=undefined; winterCover=undefined; }
       if (command.type === 'mode') realisticSnow = command.realisticSnow;
+      if (command.type === 'accumulation') accumulationSpeed = command.speed;
       if (command.type === 'count') setParticleCount(command.count);
       if (command.type === 'surfaces') {
         if (command.buttons) buttons.update(command.buttons, command.clearButtons);

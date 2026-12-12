@@ -12,7 +12,7 @@ input:disabled { cursor: default; opacity: .5; }
 .toggle input:checked { background: #4488be; }
 .toggle input:checked::before { transform: translateX(14px); }
 .setting { margin-top: 16px; gap: 12px; font-size: 13px; }
-#count { width: 100%; margin: 14px 0 8px; }
+#count, #accumulation-speed { width: 100%; margin: 14px 0 8px; }
 output { font-variant-numeric: tabular-nums; font-weight: 650; }
 .range-labels { color: #b4c1d7; font-size: 12px; }
 #status { margin: 16px 0 0; color: #b4c1d7; font-size: 12px; min-height: 18px; }

@@ -11,12 +11,16 @@ const videoSnow = document.querySelector<HTMLInputElement>('#video-snow')!;
 const fullscreenSnow = document.querySelector<HTMLInputElement>('#fullscreen-snow')!;
 const realisticSnow = document.querySelector<HTMLInputElement>('#realistic-snow')!;
 const winterScenery = document.querySelector<HTMLInputElement>('#winter-scenery')!;
+const accumulationSpeed = document.querySelector<HTMLInputElement>('#accumulation-speed')!;
+const accumulationValue = document.querySelector<HTMLOutputElement>('#accumulation-value')!;
 let tabId: number;
 let revision = 0;
 let confirmedRevision = 0;
-let confirmed: SnowState = { enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false };
+let confirmed: SnowState = { accumulationSpeed: 1, enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false };
 
 function render(state: SnowState): void {
+  accumulationSpeed.value = String(state.accumulationSpeed);
+  accumulationValue.value = `${state.accumulationSpeed.toFixed(1)}×`;
   enabled.checked = state.enabled;
   winterScenery.checked = state.winterScenery;
   realisticSnow.checked = state.realisticSnow;
@@ -37,9 +41,10 @@ async function request(message: SnowRequest): Promise<SnowState> {
 async function update(): Promise<void> {
   const current = ++revision;
   value.value = count.value;
+  accumulationValue.value = `${accumulationSpeed.valueAsNumber.toFixed(1)}×`;
   try {
     const state = await request({ type: 'snowtab:update', tabId,
-      enabled: enabled.checked, count: count.valueAsNumber,
+      accumulationSpeed: accumulationSpeed.valueAsNumber, enabled: enabled.checked, count: count.valueAsNumber,
       winterScenery: winterScenery.checked, realisticSnow: realisticSnow.checked, buttonSnow: buttonSnow.checked, videoProtection: !videoSnow.checked, fullscreenSnow: fullscreenSnow.checked });
     if (current > confirmedRevision) {
       confirmed = state;
@@ -54,6 +59,7 @@ async function update(): Promise<void> {
   }
 }
 
+accumulationSpeed.addEventListener('input', () => { void update(); });
 winterScenery.addEventListener('change', () => { void update(); });
 realisticSnow.addEventListener('change', () => { void update(); });
 enabled.addEventListener('change', () => { void update(); });
@@ -70,6 +76,7 @@ void (async () => {
     confirmed = await request({ type: 'snowtab:get', tabId });
     render(confirmed);
     enabled.disabled = false;
+    accumulationSpeed.disabled = false;
     winterScenery.disabled = false;
     realisticSnow.disabled = false;
     count.disabled = false;

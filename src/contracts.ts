@@ -1,4 +1,5 @@
 export interface SnowOptions {
+  accumulationSpeed: number;
   buttonSnow: boolean;
   videoProtection: boolean;
   fullscreenSnow: boolean;
@@ -12,6 +13,7 @@ export interface SnowState extends SnowOptions {
 }
 
 export interface SnowUpdate {
+  accumulationSpeed?: number;
   buttonSnow?: boolean;
   videoProtection?: boolean;
   fullscreenSnow?: boolean;

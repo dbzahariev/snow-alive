@@ -47,7 +47,7 @@ export function createSurfaceRenderer(video = false) {
       if (!video) return;
       for (const surface of surfaces) ctx.clip(surface.outside, 'evenodd');
     },
-    land(previousBottom: number, bottom: number, x: number, radius: number): boolean {
+    land(previousBottom: number, bottom: number, x: number, radius: number, accumulationSpeed = 1): boolean {
       if (stopped || (!video && falling.length >= depositBudget)) return false;
       let landing: Surface | undefined;
       let landingY = Infinity;
@@ -67,7 +67,9 @@ export function createSurfaceRenderer(video = false) {
       for (const sample of landing.samples) {
         if (sample.ceiling <= 0 || sample.ceiling - sample.target < 0.000001) continue;
         const distance = (sample.x - x) / Math.min(28, Math.max(8, (landing.right - landing.left) * 0.16));
-        sample.target += (0.12 + radius * 0.05) * Math.exp(-distance * distance / 2) * (1 - sample.target / sample.ceiling);
+        const unit=Math.min(1,(0.12 + radius * 0.05) * Math.exp(-distance * distance / 2) / sample.ceiling);
+        // Fractional virtual deposits compose exactly across equivalent rates.
+        sample.target += (sample.ceiling-sample.target) * (accumulationSpeed === 1 ? unit : 1-Math.pow(Math.max(0,1-unit),accumulationSpeed));
       }
       landing.settled = undefined;
       return true;
