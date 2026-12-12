@@ -23,7 +23,8 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
       this.port1=port();this.port2=port();this.port1.other=this.port2;this.port2.other=this.port1;
     }
   }
-  const runtime = {id:'worker-test',getURL:path => 'chrome-extension://worker-test/' + path};
+  const notifications=[];
+  const runtime = {async sendMessage(message){notifications.push(message);},id:'worker-test',getURL:path => 'chrome-extension://worker-test/' + path};
   function command(data) {
    if(data.type === 'init') {
     workerCanvas = {getContext:()=>contextAvailable ? context : null};
@@ -174,6 +175,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   });
   return {
     nodes, frames, document, window,
+    notifications:()=>notifications,
     inspect(){command({type:'inspect'});return workerStats;},
     transport:()=>({hostMessages,portMessages}),
     drawingContext: context,

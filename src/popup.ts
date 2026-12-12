@@ -14,14 +14,20 @@ const winterScenery = document.querySelector<HTMLInputElement>('#winter-scenery'
 const accumulationSpeed = document.querySelector<HTMLInputElement>('#accumulation-speed')!;
 const accumulationValue = document.querySelector<HTMLOutputElement>('#accumulation-value')!;
 const interactiveTrees = document.querySelector<HTMLInputElement>('#interactive-trees')!;
+const autoBlizzard = document.querySelector<HTMLInputElement>('#auto-blizzard')!;
+const blizzardButton = document.querySelector<HTMLButtonElement>('#blizzard')!;
+let blizzardPending=false;
 let tabId: number;
 let revision = 0;
 let confirmedRevision = 0;
-let confirmed: SnowState = { accumulationSpeed: 1, enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false };
+let confirmed: SnowState = { blizzardActive:false, autoBlizzard:false, accumulationSpeed: 1, enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false };
 
 function render(state: SnowState): void {
   accumulationSpeed.value = String(state.accumulationSpeed);
   accumulationValue.value = `${state.accumulationSpeed.toFixed(1)}×`;
+  autoBlizzard.checked = state.autoBlizzard;
+  blizzardButton.disabled = !state.enabled || state.blizzardActive || blizzardPending;
+  blizzardButton.textContent = state.blizzardActive || blizzardPending ? 'Виелица в ход…' : 'Предизвикай виелица';
   enabled.checked = state.enabled;
   interactiveTrees.checked = state.interactiveTrees;
   winterScenery.checked = state.winterScenery;
@@ -47,7 +53,7 @@ async function update(): Promise<void> {
   try {
     const state = await request({ type: 'snowtab:update', tabId,
       accumulationSpeed: accumulationSpeed.valueAsNumber, enabled: enabled.checked, count: count.valueAsNumber,
-      interactiveTrees: interactiveTrees.checked, winterScenery: winterScenery.checked, realisticSnow: realisticSnow.checked, buttonSnow: buttonSnow.checked, videoProtection: !videoSnow.checked, fullscreenSnow: fullscreenSnow.checked });
+      autoBlizzard:autoBlizzard.checked, interactiveTrees: interactiveTrees.checked, winterScenery: winterScenery.checked, realisticSnow: realisticSnow.checked, buttonSnow: buttonSnow.checked, videoProtection: !videoSnow.checked, fullscreenSnow: fullscreenSnow.checked });
     if (current > confirmedRevision) {
       confirmed = state;
       confirmedRevision = current;
@@ -61,7 +67,20 @@ async function update(): Promise<void> {
   }
 }
 
-accumulationSpeed.addEventListener('input', () => { void update(); });
+autoBlizzard.addEventListener('change', () => {void update();});
+blizzardButton.addEventListener('click', async()=>{
+  if(blizzardButton.disabled || blizzardPending || confirmed.blizzardActive)return;
+  blizzardPending=true;render(confirmed);
+  try {confirmed=await request({type:'snowtab:update',tabId,triggerBlizzard:true});}
+  catch(error){status.textContent=String(error);}
+  finally {blizzardPending=false;render(confirmed);}
+});
+chrome.runtime.onMessage?.addListener((message,sender)=>{
+  if(message?.type==='snowtab:blizzard-state' && sender.tab?.id===tabId){
+    confirmed={...confirmed,blizzardActive:message.state.blizzardActive,enabled:message.state.enabled};render(confirmed);
+  }
+});
+accumulationSpeed.addEventListener('input' , () => { void update(); });
 interactiveTrees.addEventListener('change', () => { void update(); });
 winterScenery.addEventListener('change', () => { void update(); });
 realisticSnow.addEventListener('change', () => { void update(); });
@@ -79,6 +98,7 @@ void (async () => {
     confirmed = await request({ type: 'snowtab:get', tabId });
     render(confirmed);
     enabled.disabled = false;
+    autoBlizzard.disabled = false;
     interactiveTrees.disabled = false;
     accumulationSpeed.disabled = false;
     winterScenery.disabled = false;

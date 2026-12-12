@@ -43,6 +43,20 @@ export function createSurfaceRenderer(video = false) {
  });
  paths = used;
  },
+    freeze():void {
+      for(const samples of history.values())for(const sample of samples)sample.target=sample.depth;
+      for(const surface of surfaces)surface.settled=undefined;
+    },
+    erode(fraction:number,emit:(x:number,y:number,amount:number)=>void):void {
+      if(fraction<=0)return;
+      for(const samples of history.values()) for(let i=0;i<samples.length;i++) {
+        const sample=samples[i], removed=sample.depth*fraction;
+        if(i%4===0 && sample.exposed && removed>0)emit(sample.x,sample.base-sample.depth,removed);
+        sample.depth*=1-fraction;sample.target*=1-fraction;
+      }
+      for(const surface of surfaces)surface.settled=undefined;
+      for(const cap of falling)for(const sample of cap.samples)sample.depth*=1-fraction;
+    },
     protect(ctx: OffscreenCanvasRenderingContext2D): void {
       if (!video) return;
       for (const surface of surfaces) ctx.clip(surface.outside, 'evenodd');

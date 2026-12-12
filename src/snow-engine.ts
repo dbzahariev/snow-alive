@@ -10,6 +10,7 @@
   swayOffset: number;
 }
 
+import { createBlizzard } from './blizzard';
 import { createTrees } from './trees';
 import { createSurfaceRenderer } from './surface-renderer';
 import type { Command } from './worker-protocol';
@@ -111,6 +112,9 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     buttonCtx.restore();
     buttonLayerFrames++;
   }
+  const blizzard=createBlizzard();
+  let autoBlizzard=initial.autoBlizzard, autoCheck=0;
+  function startBlizzard(){if(blizzard.start()){for(const s of snow)s.target=s.depth;buttons.freeze();video.freeze();controlPort?.postMessage({type:'blizzard-state',active:true});}}
   const trees=createTrees(); trees.enable(initial.interactiveTrees);
   const buttons = createSurfaceRenderer();
   const video = createSurfaceRenderer(true);
@@ -130,7 +134,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   const maxDepth = 30; // CSS pixels, independent of devicePixelRatio.
 
   function deposit(x: number, radius: number, rate=accumulationSpeed): void {
-    if (rate === 0) return;
+    if (rate === 0 || blizzard.active()) return;
     const spread = 24 + radius * 8;
     for (let i = 0; i < snow.length; i++) {
       const sample = snow[i];
@@ -335,6 +339,25 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     const seconds = gap > maximumGap + timingTolerance ? 0 : Math.max(0, gap / 1000);
     previousTime = time;
     elapsed += seconds;
+    autoCheck+=seconds;
+    if(autoBlizzard && !blizzard.active() && autoCheck>=0.5){
+      autoCheck=0;
+      const saturation=snow.reduce((sum,s)=>sum+s.depth/s.ceiling,0)/snow.length;
+      if(saturation>=0.98)startBlizzard();
+    }
+    const storm=blizzard.step(seconds);
+    if(storm.shed)trees.shed();
+    if(storm.erosion>0){
+      for(let i=0;i<snow.length;i++){
+        const sample=snow[i],removed=sample.depth*storm.erosion;
+        if(i%4===0)blizzard.emit(sample.x,height-sample.depth,removed);
+        sample.depth*=1-storm.erosion;sample.target*=1-storm.erosion;
+      }
+      buttons.erode(storm.erosion,blizzard.emit);video.erode(storm.erosion,blizzard.emit);
+      settledCover=undefined;winterCover=undefined;
+    }
+    if(storm.ended)controlPort?.postMessage({type:'blizzard-state',active:false});
+    const depositRate=storm.active?0:accumulationSpeed;
     // Integrate a shared, slowly changing wind velocity (at most 18 px/s).
     // Animation time pauses with the tab, so resuming never advances the wind.
     const nextWindCosSlow = Math.cos(elapsed * 0.13);
@@ -357,16 +380,16 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       const previousBottom = flake.y + flake.radius;
       // Difference of offsets gives smooth sway without frame-rate-dependent drift.
       const swayOffset = Math.sin(elapsed * flake.swayFrequency + flake.swayPhase);
-      flake.x += windDrift + flake.swayAmplitude * (swayOffset - flake.swayOffset);
+      flake.x += storm.strength*320*seconds + windDrift + flake.swayAmplitude * (swayOffset - flake.swayOffset);
       flake.swayOffset = swayOffset;
       const span = width + 2 * flake.radius;
       if (flake.x < -flake.radius || flake.x > width + flake.radius) {
         flake.x = ((flake.x + flake.radius) % span + span) % span - flake.radius;
       }
-      flake.y += flake.speed * seconds;
-      const onVideo = video?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, accumulationSpeed) ?? false;
-      const onButton = !onVideo && (buttons?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, accumulationSpeed) ?? false);
-      const onTree=!onVideo && !onButton && trees.land(previousBottom,flake.y+flake.radius,flake.x,flake.radius,accumulationSpeed);
+      flake.y += flake.speed * seconds * (1-storm.strength*0.72);
+      const onVideo = video?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, depositRate) ?? false;
+      const onButton = !onVideo && (buttons?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, depositRate) ?? false);
+      const onTree=!onVideo && !onButton && trees.land(previousBottom,flake.y+flake.radius,flake.x,flake.radius,depositRate);
       // Only flakes near the bottom need a surface-profile lookup.
       if (onVideo || onButton || onTree || (flake.y + flake.radius >= height - (winterScenery ? 52 : maxDepth) &&
           flake.y + flake.radius >= height - surfaceDepth(flake.x))) {
@@ -398,7 +421,8 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     video?.draw(ctx, seconds);
     drawCover(seconds);
     trees.layout(width,height,trailCenter,surfaceDepth);
-    trees.draw(ctx,seconds,height,surfaceDepth,(x,radius)=>deposit(Math.max(0,Math.min(width,x)),radius,1));
+    trees.draw(ctx,seconds,height,surfaceDepth,(x,radius)=>deposit(Math.max(0,Math.min(width,x)),radius,1),storm.strength);
+    blizzard.draw(ctx,seconds,width,storm.strength);
     trees.hits(data=>controlPort?.postMessage({type:'tree-hits',trees:data}));
     ctx.restore();
     frameId = requestAnimationFrame(animate);
@@ -413,7 +437,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   resize();
   updateVisibility(initial.visible);
   return {
-    inspect: () => ({renderedFrames, buttonLayerFrames, buttonContext:buttonCtx.constructor.name, particles:flakes.length, targetCount, elapsed, treeState:trees.inspect(),
+    inspect: () => ({renderedFrames, buttonLayerFrames, buttonContext:buttonCtx.constructor.name, particles:flakes.length, targetCount, elapsed, treeState:trees.inspect(), blizzard:blizzard.inspect(), floor:snow.map(s=>({depth:s.depth,target:s.target,ceiling:s.ceiling})),
       thread: self.constructor.name, context:ctx.constructor.name, width:canvas.width, height:canvas.height,
       running:frameId !== undefined}),
     setParticleCount,
@@ -423,6 +447,8 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       if (command.type === 'scenery') { winterScenery = command.winterScenery; settledCover=undefined; winterCover=undefined; }
       if (command.type === 'mode') realisticSnow = command.realisticSnow;
       if (command.type === 'accumulation') accumulationSpeed = normalizeAccumulation(command.speed);
+      if (command.type === 'blizzard')startBlizzard();
+      if (command.type === 'auto-blizzard')autoBlizzard=command.enabled;
       if (command.type === 'trees') trees.enable(command.enabled);
       if (command.type === 'shake-tree') trees.shake(command.id);
       if (command.type === 'count') setParticleCount(command.count);
@@ -438,7 +464,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       frameId = undefined;
       previousTime = undefined;
       spawnElapsed = 0;
-      trees.stop(); buttons?.stop(); video?.stop();
+      blizzard.stop();trees.stop(); buttons?.stop(); video?.stop();
       flakes.length = 0;
       snow.length = 0;
       settledCover = undefined;

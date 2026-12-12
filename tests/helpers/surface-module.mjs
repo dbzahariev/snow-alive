@@ -23,6 +23,8 @@ createButtonSnow = (...args) => {
  return { ...geometry,
  land(...args) {sync();return render.land(...args);},
  draw(...args) {sync();return render.draw(...args);},
+ freeze(...args) {sync();return render.freeze(...args);},
+ erode(...args) {sync();return render.erode(...args);},
  protect(...args) {sync();return render.protect(...args);},
  stop() {geometry.stop();render.stop();}
  };

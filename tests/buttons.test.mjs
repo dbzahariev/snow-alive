@@ -525,3 +525,19 @@ test('button multiplier supports zero, capped virtual deposits and equivalent co
  for(let i=0;i<100;i++)snow.land(0,120,180,3,0);
  ctx.clearRect();snow.draw(ctx,0);assert.deepEqual(page.paths().at(-1),prior,'zero preserves existing snow');snow.stop();
 });
+
+
+test('storm freeze and erosion gradually remove button history without new deposits',()=>{
+ const {page,snow,ctx}=setup([button({radius:'0px'})]);
+ for(let i=0;i<80;i++)snow.land(0,120,180,3);
+ snow.draw(ctx,10);
+ const depth=()=>Math.max(...page.paths().at(-1).map(([,y])=>119.5-y));
+ const before=depth();assert.ok(before>1);
+ snow.freeze();snow.land(0,120,180,3,0);ctx.clearRect();snow.draw(ctx,0.1);
+ assert.ok(Math.abs(depth()-before)<1e-8,'storm ramp freezes visible accumulation');
+ const emitted=[];snow.erode(0.5,(...point)=>emitted.push(point));ctx.clearRect();snow.draw(ctx,0.1);
+ assert.ok(Math.abs(depth()-before*0.5)<1e-8);assert.ok(emitted.length>0);
+ snow.erode(1,()=>{});ctx.clearRect();snow.draw(ctx,0.1);assert.equal(page.paths().length,0);
+ snow.land(0,120,180,3,2);snow.draw(ctx,0.1);assert.ok(page.paths().length>0,'normal accumulation resumes');
+ snow.stop();
+});

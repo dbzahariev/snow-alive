@@ -60,12 +60,13 @@ export function createTrees() {
       }
       tree.snow=0;
     },
-    draw(ctx:OffscreenCanvasRenderingContext2D,seconds:number,height:number,ground:(x:number)=>number,deposit:(x:number,radius:number)=>void) {
+    shed(){for(const tree of trees)this.shake(tree.id);},
+    draw(ctx:OffscreenCanvasRenderingContext2D,seconds:number,height:number,ground:(x:number)=>number,deposit:(x:number,radius:number)=>void,wind=0) {
       if(!enabled)return;
       if(!shapes)geometry();
       for(const tree of trees) {
         tree.shake=Math.max(0,tree.shake-seconds);
-        const angle=tree.shake>0?Math.sin(tree.shake*38)*0.09*tree.shake/0.9:0;
+        const angle=(tree.shake>0?Math.sin(tree.shake*38)*0.09*tree.shake/0.9:0)+wind*0.28;
         ctx.save();ctx.translate(tree.x,tree.y);ctx.rotate(angle);ctx.scale(tree.size,tree.size);
         ctx.fillStyle='#655249';ctx.fillRect(-0.035,-0.25,0.07,0.25);
         for(let tier=2;tier>=0;tier--) {
@@ -77,8 +78,8 @@ export function createTrees() {
       let write=0;
       ctx.fillStyle='#fff';
       for(const p of powder) {
-        p.x+=p.vx*seconds;p.y+=p.vy*seconds+90*seconds*seconds;p.vy+=180*seconds;
-        if(p.y+p.radius>=height-ground(p.x)) {deposit(p.x,p.radius);continue;}
+        p.x+=(p.vx+wind*220)*seconds;p.y+=p.vy*seconds+90*seconds*seconds;p.vy+=180*seconds;
+        if(p.x>layoutWidth+5 || p.y+p.radius>=height-ground(p.x)) {deposit(p.x,p.radius);continue;}
         ctx.beginPath();ctx.arc(p.x,p.y,p.radius,0,Math.PI*2);ctx.fill();powder[write++]=p;
       }
       powder.length=write;

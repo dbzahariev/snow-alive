@@ -16,10 +16,11 @@ function validSpeed(value: unknown): value is number {
 
 async function handle(request: SnowRequest): Promise<SnowResponse> {
   try {
-    const saved = await chrome.storage.local.get({ particleCount: 20, accumulationSpeed: 1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false });
+    const saved = await chrome.storage.local.get({ particleCount: 20, accumulationSpeed: 1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false, autoBlizzard: false });
     const preferred = validCount(saved.particleCount) ? saved.particleCount : 20;
     const options = { accumulationSpeed: validSpeed(saved.accumulationSpeed) ? saved.accumulationSpeed : 1, buttonSnow: typeof saved.buttonSnow === 'boolean' ? saved.buttonSnow : true,
       videoProtection: typeof saved.videoProtection === 'boolean' ? saved.videoProtection : true,
+      autoBlizzard: typeof saved.autoBlizzard === 'boolean' ? saved.autoBlizzard : false,
       interactiveTrees: typeof saved.interactiveTrees === 'boolean' ? saved.interactiveTrees : false,
       winterScenery: typeof saved.winterScenery === 'boolean' ? saved.winterScenery : false,
       realisticSnow: typeof saved.realisticSnow === 'boolean' ? saved.realisticSnow : false,
@@ -33,6 +34,7 @@ async function handle(request: SnowRequest): Promise<SnowResponse> {
       if (request.accumulationSpeed !== undefined) options.accumulationSpeed = request.accumulationSpeed;
       if (request.buttonSnow !== undefined) options.buttonSnow = request.buttonSnow;
       if (request.videoProtection !== undefined) options.videoProtection = request.videoProtection;
+      if (request.autoBlizzard !== undefined) options.autoBlizzard = request.autoBlizzard;
       if (request.interactiveTrees !== undefined) options.interactiveTrees = request.interactiveTrees;
       if (request.winterScenery !== undefined) options.winterScenery = request.winterScenery;
       if (request.realisticSnow !== undefined) options.realisticSnow = request.realisticSnow;
@@ -42,7 +44,7 @@ async function handle(request: SnowRequest): Promise<SnowResponse> {
         await chrome.storage.local.set({ particleCount: request.count });
       }
       [result] = await chrome.scripting.executeScript({ target, func: controlPage,
-        args: [{ enabled: request.enabled, count: request.count, ...options }] });
+        args: [{ triggerBlizzard: request.triggerBlizzard, enabled: request.enabled, count: request.count, ...options }] });
     } else {
       [result] = await chrome.scripting.executeScript({ target, func: controlPage, args: [options] });
     }
@@ -58,7 +60,14 @@ async function handle(request: SnowRequest): Promise<SnowResponse> {
 
 // Keep requests ordered even when the slider moves rapidly or the popup closes.
 const pending = new Map<number, Promise<unknown>>();
+const blizzardReservations=new Set<number>();
 chrome.runtime.onMessage.addListener((request: SnowRequest, sender, sendResponse) => {
+  const notification=request as unknown as {type:string;state?:SnowState};
+  if(sender.id===chrome.runtime.id && notification?.type==='snowtab:blizzard-state' && sender.tab?.id!==undefined){
+    if(notification.state?.blizzardActive)blizzardReservations.add(sender.tab.id);
+    else blizzardReservations.delete(sender.tab.id);
+    return false;
+  }
   if (sender.id !== chrome.runtime.id || !request ||
       !['snowtab:get', 'snowtab:update'].includes(request.type) ||
       !Number.isInteger(request.tabId) || request.tabId < 0 ||
@@ -67,13 +76,22 @@ chrome.runtime.onMessage.addListener((request: SnowRequest, sender, sendResponse
       (request.buttonSnow !== undefined && typeof request.buttonSnow !== 'boolean') ||
       (request.videoProtection !== undefined && typeof request.videoProtection !== 'boolean') ||
       (request.fullscreenSnow !== undefined && typeof request.fullscreenSnow !== 'boolean') ||
+      (request.autoBlizzard !== undefined && typeof request.autoBlizzard !== 'boolean') ||
+      (request.triggerBlizzard !== undefined && typeof request.triggerBlizzard !== 'boolean') ||
       (request.interactiveTrees !== undefined && typeof request.interactiveTrees !== 'boolean') ||
       (request.winterScenery !== undefined && typeof request.winterScenery !== 'boolean') ||
       (request.realisticSnow !== undefined && typeof request.realisticSnow !== 'boolean') ||
       (request.enabled !== undefined && typeof request.enabled !== 'boolean')) return false;
 
+  if(request.triggerBlizzard){
+    if(blizzardReservations.has(request.tabId)){sendResponse({ok:false,error:'Blizzard already active'});return false;}
+    blizzardReservations.add(request.tabId);
+  }
   const previous = pending.get(request.tabId) ?? Promise.resolve();
-  const task = previous.then(() => handle(request)).then(sendResponse);
+  const task = previous.then(() => handle(request)).then(response=>{
+    if(!response.ok || !response.state.blizzardActive)blizzardReservations.delete(request.tabId);
+    sendResponse(response);
+  });
   pending.set(request.tabId, task);
   void task.finally(() => {
     if (pending.get(request.tabId) === task) pending.delete(request.tabId);

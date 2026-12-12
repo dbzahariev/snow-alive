@@ -6,10 +6,12 @@ export interface SnowOptions {
   realisticSnow: boolean;
   winterScenery: boolean;
   interactiveTrees: boolean;
+  autoBlizzard: boolean;
 }
 
 export interface SnowState extends SnowOptions {
   enabled: boolean;
+  blizzardActive: boolean;
   count: number;
 }
 
@@ -21,6 +23,8 @@ export interface SnowUpdate {
   realisticSnow?: boolean;
   winterScenery?: boolean;
   interactiveTrees?: boolean;
+  autoBlizzard?: boolean;
+  triggerBlizzard?: boolean;
   enabled?: boolean;
   count?: number;
 }
