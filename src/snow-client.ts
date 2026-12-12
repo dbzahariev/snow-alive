@@ -72,7 +72,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  lastButtons=undefined; lastVideo=undefined; dom.flush(); geometry();
  } else if (event.data.type === 'started') {
  clearTimeout(timeout); canvas.dataset.renderer = 'worker-offscreen-2d';
- } else if (event.data.type === 'error') { console.error('SnowTab WORKER stopped; no main-thread fallback:',event.data.message); stop(); }
+ } else if (event.data.type === 'error') { console.error('SnowTab stopped; no main-thread fallback:',event.data.message); stop(); }
  }
  function stop() {
  if(stopped) return; stopped=true;
@@ -86,7 +86,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  window.addEventListener('message',receive); window.addEventListener('resize',resize); window.addEventListener('pagehide',stop);
  document.addEventListener('visibilitychange',updateVisibility); document.addEventListener('fullscreenchange',placeCanvas);
  canvas.src = chrome.runtime.getURL('snow-host.html') + '#' + token;
- const timeout = setTimeout(() => { console.error('SnowTab WORKER startup timed out; no fallback'); stop(); },10000);
+ const timeout = setTimeout(() => { console.error('SnowTab startup timed out; no fallback'); stop(); },10000);
  placeCanvas();
  return {stop, getTargetParticleCount:()=>count,
  setParticleCount(value) { count=value; send({type:'count',count}); },

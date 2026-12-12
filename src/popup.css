@@ -16,3 +16,5 @@ input:disabled { cursor: default; opacity: .5; }
 output { font-variant-numeric: tabular-nums; font-weight: 650; }
 .range-labels { color: #b4c1d7; font-size: 12px; }
 #status { margin: 16px 0 0; color: #b4c1d7; font-size: 12px; min-height: 18px; }
+
+.version { margin-top: 12px; color: #b4c1d7; font-size: 11px; text-align: right; }

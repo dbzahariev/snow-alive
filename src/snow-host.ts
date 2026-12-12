@@ -13,7 +13,7 @@ function receive(event:MessageEvent) {
  try {
  if (command.type === 'init') {
  if (worker) return;
- worker = new Worker(chrome.runtime.getURL('snow-worker.js'), {type:'module', name:'SnowTab WORKER physics + Canvas 2D'});
+ worker = new Worker(chrome.runtime.getURL('snow-worker.js'), {type:'module', name:'SnowTab physics + Canvas 2D'});
  worker.onmessage = ({data}) => notify(data.type, data);
  worker.onerror = event => { notify('error', {message:event.message}); dispose(); };
  worker.onmessageerror = () => { notify('error', {message:'Worker message decoding failed'}); dispose(); };

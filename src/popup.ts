@@ -26,7 +26,7 @@ function render(state: SnowState): void {
 
 async function request(message: SnowRequest): Promise<SnowState> {
   const response: SnowResponse = await chrome.runtime.sendMessage(message);
-  if (!response?.ok) throw new Error(response?.error ?? 'SnowTab WORKER не отговаря.');
+  if (!response?.ok) throw new Error(response?.error ?? 'SnowTab не отговаря.');
   return response.state;
 }
 

@@ -46,7 +46,7 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
       if (update.enabled === false) stop();
       if (update.enabled === true && !engine) {
         canvas = document.createElement('iframe');
-        canvas.title = 'SnowTab WORKER snowfall';
+        canvas.title = 'SnowTab snowfall';
         canvas.tabIndex = -1;
         canvas.id = 'snowtab-canvas';
         canvas.setAttribute('aria-hidden', 'true');
