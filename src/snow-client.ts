@@ -7,6 +7,21 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  const origin = `chrome-extension://${chrome.runtime.id}`;
  let ready = false, stopped = false;
  let controlPort: MessagePort | undefined;
+ let interactiveTrees = options.interactiveTrees;
+ let treeHits: {id:number; x:number; y:number; size:number}[] = [];
+ function clickTree(event:MouseEvent) {
+   if (!interactiveTrees || document.hidden || fullscreenPaused) return;
+   if (video && !document.fullscreenElement && video.snapshot().some(s=>event.clientX>=s.left && event.clientX<=s.right && event.clientY>=s.top && event.clientY<=s.bottom)) return;
+   const hit=treeHits.find(tree=>{
+     const x=event.clientX-tree.x, y=event.clientY-tree.y;
+     // Match cached foliage triangles and trunk, not the surrounding rectangle.
+     return (Math.abs(x)<=tree.size*0.035 && y>=-tree.size*0.25 && y<=0) || [0,1,2].some(tier=>{
+       const top=(-1+tier*0.23)*tree.size, bottom=top+tree.size*0.42;
+       return y>=top && y<=bottom && Math.abs(x)<=((y-top)/(bottom-top))*(0.2+tier*0.09)*tree.size;
+     });
+   });
+   if(hit) { event.preventDefault(); event.stopImmediatePropagation(); send({type:'shake-tree',id:hit.id}); }
+ }
  let accumulationSpeed = options.accumulationSpeed;
  let winterScenery = options.winterScenery;
  let realisticSnow = options.realisticSnow;
@@ -67,11 +82,12 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  function receive(event:MessageEvent) {
  if (event.source !== canvas.contentWindow || event.origin !== origin || event.data?.snowtab !== token) return;
  if (event.data.type === 'ready' && !ready) {
- ready = true; send({type:'init',...viewport(),count,accumulationSpeed,realisticSnow,winterScenery,visible:!document.hidden && !fullscreenPaused});
+ ready = true; send({type:'init',...viewport(),count,accumulationSpeed,realisticSnow,winterScenery,interactiveTrees,visible:!document.hidden && !fullscreenPaused});
  // Bootstrap once through the extension document; subsequent commands bypass its event queue.
  const channel = new MessageChannel();
  canvas.contentWindow?.postMessage({snowtab:token,command:{type:'connect',port:channel.port2}}, origin, [channel.port2]);
  controlPort = channel.port1;
+ controlPort.onmessage=({data})=>{ if(data.type==='tree-hits') treeHits=data.trees; };
  lastButtons=undefined; lastVideo=undefined; dom.flush(); geometry();
  } else if (event.data.type === 'started') {
  clearTimeout(timeout); canvas.dataset.renderer = 'worker-offscreen-2d';
@@ -83,10 +99,12 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  controlPort?.close(); controlPort=undefined;
  unsubscribe(); buttons?.stop(); video?.stop(); dom.stop();
  window.removeEventListener('message',receive); window.removeEventListener('resize',resize); window.removeEventListener('pagehide',stop);
+ document.removeEventListener('click',clickTree,true); treeHits=[];
  document.removeEventListener('visibilitychange',updateVisibility); document.removeEventListener('fullscreenchange',placeCanvas);
  if(popover) canvas.hidePopover(); canvas.remove();
  }
  window.addEventListener('message',receive); window.addEventListener('resize',resize); window.addEventListener('pagehide',stop);
+ document.addEventListener('click',clickTree,true);
  document.addEventListener('visibilitychange',updateVisibility); document.addEventListener('fullscreenchange',placeCanvas);
  canvas.src = chrome.runtime.getURL('snow-host.html') + '#' + token;
  const timeout = setTimeout(() => { console.error('SnowTab startup timed out; no fallback'); stop(); },10000);
@@ -94,6 +112,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  return {stop, getTargetParticleCount:()=>count,
  setParticleCount(value) { count=value; send({type:'count',count}); },
  setOptions(next) {
+ if(interactiveTrees !== next.interactiveTrees) { interactiveTrees=next.interactiveTrees; treeHits=[]; send({type:'trees',enabled:interactiveTrees}); }
  if(accumulationSpeed !== next.accumulationSpeed) { accumulationSpeed=next.accumulationSpeed; send({type:'accumulation',speed:accumulationSpeed}); }
  if(winterScenery !== next.winterScenery) { winterScenery=next.winterScenery; send({type:'scenery',winterScenery}); }
  if(realisticSnow !== next.realisticSnow) { realisticSnow=next.realisticSnow; send({type:'mode',realisticSnow}); }

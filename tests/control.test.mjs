@@ -92,7 +92,7 @@ test('ordered rapid updates, re-injection, missing Canvas, validation and protec
 
 test('popup displays actual state, updates on input, and keeps latest response', async () => {
   const handlers = {};
-  const elements = Object.fromEntries(['enabled', 'count', 'count-value', 'accumulation-speed', 'accumulation-value', 'status', 'winter-scenery', 'realistic-snow', 'button-snow', 'video-snow', 'fullscreen-snow'].map(id => [id, {
+  const elements = Object.fromEntries(['enabled', 'count', 'count-value', 'accumulation-speed', 'accumulation-value', 'status', 'interactive-trees', 'winter-scenery', 'realistic-snow', 'button-snow', 'video-snow', 'fullscreen-snow'].map(id => [id, {
     disabled: true, checked: false, value: '20', textContent: '',
     get valueAsNumber() { return Number(this.value); },
     addEventListener(event, fn) { handlers[`${id}:${event}`] = fn; },
@@ -103,8 +103,8 @@ test('popup displays actual state, updates on input, and keeps latest response',
     tabs: { async query() { return [{ id: 1 }]; } },
     runtime: { async sendMessage(message) {
       messages.push(message);
-      if (message.type === 'snowtab:get') return { ok: true, state: { enabled: true, count: 60, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, accumulationSpeed:1 } };
-      return new Promise(resolve => responses.push(response => resolve(response.ok ? { ...response, state: { accumulationSpeed:1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, accumulationSpeed:1, ...response.state } } : response)));
+      if (message.type === 'snowtab:get') return { ok: true, state: { enabled: true, count: 60, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees:false, accumulationSpeed:1 } };
+      return new Promise(resolve => responses.push(response => resolve(response.ok ? { ...response, state: { accumulationSpeed:1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees:false, accumulationSpeed:1, ...response.state } } : response)));
     } },
   };
   const document = {
@@ -168,13 +168,17 @@ test('popup displays actual state, updates on input, and keeps latest response',
   assert.equal(messages.at(-1).accumulationSpeed,1.5);
   assert.equal(elements['accumulation-value'].value,'1.5\u00d7');
   responses[10]({ok:true,state:{enabled:false,count:150,accumulationSpeed:1.5}});await flush();
+  elements['interactive-trees'].checked=true;handlers['interactive-trees:change']();
+  assert.equal(messages.at(-1).interactiveTrees,true);
+  responses[11]({ok:true,state:{enabled:false,count:150,accumulationSpeed:1.5,interactiveTrees:true}});await flush();
+  assert.equal(elements['interactive-trees'].checked,true);
 });
 
 test('manifest and popup declare only requested permissions and accessible slider bounds', () => {
   const manifest = JSON.parse(readFileSync(new URL('../dist/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.version, '0.3.1.1');
+  assert.equal(manifest.version, '0.4.0');
   assert.equal(manifest.name, 'SnowTab');
-  assert.equal(manifest.action.default_title, 'SnowTab v0.3.1.1');
+  assert.equal(manifest.action.default_title, 'SnowTab v0.4.0');
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.equal(manifest.action.default_popup, 'popup.html');
   const html = readFileSync(new URL('../dist/popup.html', import.meta.url), 'utf8');
@@ -184,7 +188,7 @@ test('manifest and popup declare only requested permissions and accessible slide
   assert.match(html, /id="video-snow"/);
   assert.match(html, /id="accumulation-speed"[^>]*min="0" max="10" step="0.1" value="1"/);
   assert.match(html, /<h1>SnowTab<\/h1>/);
-  assert.match(html, /<footer class="version">v0\.3\.1\.1<\/footer>/);
+  assert.match(html, /<footer class="version">v0\.4\.0<\/footer>/);
 });
 
 test('independent default-on preferences persist, apply globally to running tabs, and survive re-open', async () => {
@@ -262,4 +266,16 @@ test('accumulation speed defaults to one, persists live across tabs and validate
   assert.equal((await app.send({type:'snowtab:get',tabId:1})).state.accumulationSpeed,speed);
  }
  for(const speed of [-0.1,10.1,0.15,'1',NaN]) assert.equal(await app.send({type:'snowtab:update',tabId:1,accumulationSpeed:speed}),undefined);
+});
+
+
+test('interactive trees default OFF, persist and propagate without resetting other options',async()=>{
+ const app=extension();assert.equal((await app.send({type:'snowtab:get',tabId:1})).state.interactiveTrees,false);
+ await app.send({type:'snowtab:update',tabId:1,enabled:true,winterScenery:true,accumulationSpeed:2});
+ await app.send({type:'snowtab:update',tabId:2,enabled:true});
+ await app.send({type:'snowtab:update',tabId:1,interactiveTrees:true});
+ assert.equal(app.storage.interactiveTrees,true);assert.equal(app.storage.accumulationSpeed,2);
+ assert.equal(app.tabs.get(2).state().interactiveTrees,true);
+ assert.equal((await app.send({type:'snowtab:get',tabId:1})).state.interactiveTrees,true);
+ assert.equal(await app.send({type:'snowtab:update',tabId:1,interactiveTrees:'yes'}),undefined);
 });

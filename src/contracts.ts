@@ -5,6 +5,7 @@ export interface SnowOptions {
   fullscreenSnow: boolean;
   realisticSnow: boolean;
   winterScenery: boolean;
+  interactiveTrees: boolean;
 }
 
 export interface SnowState extends SnowOptions {
@@ -19,6 +20,7 @@ export interface SnowUpdate {
   fullscreenSnow?: boolean;
   realisticSnow?: boolean;
   winterScenery?: boolean;
+  interactiveTrees?: boolean;
   enabled?: boolean;
   count?: number;
 }

@@ -13,6 +13,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   const events = new Map();
   let nextFrame = 0;
   let workerWorld;
+  let workerStats;
   let workerCanvas;
   let workerButtonCanvas;
   let hostMessages=0, portMessages=0;
@@ -27,7 +28,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
    if(data.type === 'init') {
     workerCanvas = {getContext:()=>contextAvailable ? context : null};
     workerButtonCanvas = {getContext:()=>contextAvailable ? buttonContext : null};
-    const self = {postMessage(message) { const frame = nodes.get('snowtab-canvas'); for(const fn of events.get('window:message') ?? []) fn({source:frame?.contentWindow,origin:'chrome-extension://worker-test',data:{snowtab:'test-token',...message}}); },close(){frames.clear();}};
+    const self = {postMessage(message) { if(message.type==='stats')workerStats=message; const frame = nodes.get('snowtab-canvas'); for(const fn of events.get('window:message') ?? []) fn({source:frame?.contentWindow,origin:'chrome-extension://worker-test',data:{snowtab:'test-token',...message}}); },close(){frames.clear();}};
     workerWorld = createContext({self,Math:math,Path2D,OffscreenCanvas,requestAnimationFrame:fn=>{frames.set(++nextFrame,fn);return nextFrame;},cancelAnimationFrame:id=>frames.delete(id)});
     runInContext(workerCode,workerWorld);
     data = {...data,canvas:workerCanvas,buttonCanvas:workerButtonCanvas};
@@ -98,6 +99,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     roundRect(...args) { this.rounded = args; }
   }
   const context = {
+    fillRect() {},
     drawImage(...args){images.push(args);},
     createLinearGradient(...coordinates) { const stops=[];const gradient={coordinates,stops,addColorStop(...stop){stops.push(stop);}};gradients.push(gradient);return gradient; },
     transform(...matrix) { projections.push(matrix); }, setTransform() {}, translate(x,y) { positions.push([x,y]); }, rotate(angle) { rotations.push(angle); }, scale() {}, stroke(path) { crystals.push(path); }, clearRect() { images=[];crystals=[];rotations=[];positions=[];projections=[]; renders++; arcs = []; cover = []; opacities = []; paths = []; clips = []; },
@@ -172,6 +174,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   });
   return {
     nodes, frames, document, window,
+    inspect(){command({type:'inspect'});return workerStats;},
     transport:()=>({hostMessages,portMessages}),
     drawingContext: context,
     evaluate(source) { return runInContext(source, world); },

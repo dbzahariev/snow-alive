@@ -16,10 +16,11 @@ function validSpeed(value: unknown): value is number {
 
 async function handle(request: SnowRequest): Promise<SnowResponse> {
   try {
-    const saved = await chrome.storage.local.get({ particleCount: 20, accumulationSpeed: 1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false });
+    const saved = await chrome.storage.local.get({ particleCount: 20, accumulationSpeed: 1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false });
     const preferred = validCount(saved.particleCount) ? saved.particleCount : 20;
     const options = { accumulationSpeed: validSpeed(saved.accumulationSpeed) ? saved.accumulationSpeed : 1, buttonSnow: typeof saved.buttonSnow === 'boolean' ? saved.buttonSnow : true,
       videoProtection: typeof saved.videoProtection === 'boolean' ? saved.videoProtection : true,
+      interactiveTrees: typeof saved.interactiveTrees === 'boolean' ? saved.interactiveTrees : false,
       winterScenery: typeof saved.winterScenery === 'boolean' ? saved.winterScenery : false,
       realisticSnow: typeof saved.realisticSnow === 'boolean' ? saved.realisticSnow : false,
       fullscreenSnow: typeof saved.fullscreenSnow === 'boolean' ? saved.fullscreenSnow : false };
@@ -32,6 +33,7 @@ async function handle(request: SnowRequest): Promise<SnowResponse> {
       if (request.accumulationSpeed !== undefined) options.accumulationSpeed = request.accumulationSpeed;
       if (request.buttonSnow !== undefined) options.buttonSnow = request.buttonSnow;
       if (request.videoProtection !== undefined) options.videoProtection = request.videoProtection;
+      if (request.interactiveTrees !== undefined) options.interactiveTrees = request.interactiveTrees;
       if (request.winterScenery !== undefined) options.winterScenery = request.winterScenery;
       if (request.realisticSnow !== undefined) options.realisticSnow = request.realisticSnow;
       if (request.fullscreenSnow !== undefined) options.fullscreenSnow = request.fullscreenSnow;
@@ -65,6 +67,7 @@ chrome.runtime.onMessage.addListener((request: SnowRequest, sender, sendResponse
       (request.buttonSnow !== undefined && typeof request.buttonSnow !== 'boolean') ||
       (request.videoProtection !== undefined && typeof request.videoProtection !== 'boolean') ||
       (request.fullscreenSnow !== undefined && typeof request.fullscreenSnow !== 'boolean') ||
+      (request.interactiveTrees !== undefined && typeof request.interactiveTrees !== 'boolean') ||
       (request.winterScenery !== undefined && typeof request.winterScenery !== 'boolean') ||
       (request.realisticSnow !== undefined && typeof request.realisticSnow !== 'boolean') ||
       (request.enabled !== undefined && typeof request.enabled !== 'boolean')) return false;

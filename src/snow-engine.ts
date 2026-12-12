@@ -10,6 +10,7 @@
   swayOffset: number;
 }
 
+import { createTrees } from './trees';
 import { createSurfaceRenderer } from './surface-renderer';
 import type { Command } from './worker-protocol';
 
@@ -110,6 +111,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     buttonCtx.restore();
     buttonLayerFrames++;
   }
+  const trees=createTrees(); trees.enable(initial.interactiveTrees);
   const buttons = createSurfaceRenderer();
   const video = createSurfaceRenderer(true);
   let width = viewport.width;
@@ -127,8 +129,8 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   let settledCover: Path2D | undefined;
   const maxDepth = 30; // CSS pixels, independent of devicePixelRatio.
 
-  function deposit(x: number, radius: number): void {
-    if (accumulationSpeed === 0) return;
+  function deposit(x: number, radius: number, rate=accumulationSpeed): void {
+    if (rate === 0) return;
     const spread = 24 + radius * 8;
     for (let i = 0; i < snow.length; i++) {
       const sample = snow[i];
@@ -137,7 +139,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       const amount = (0.25 + radius * 0.15) * Math.exp(-distance * distance / 2);
       // Each position approaches its own persistent ceiling; valleys never fill flat.
       const unit=amount/sample.ceiling;
-      sample.target += (sample.ceiling-sample.target) * (accumulationSpeed === 1 ? unit : 1-Math.pow(Math.max(0,1-unit),accumulationSpeed));
+      sample.target += (sample.ceiling-sample.target) * (rate === 1 ? unit : 1-Math.pow(Math.max(0,1-unit),rate));
       settledCover = undefined; winterCover = undefined;
     }
   }
@@ -346,6 +348,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     ctx.save();
     video?.protect(ctx);
     ctx.fillStyle = '#fff';
+    trees.layout(width,height,trailCenter,surfaceDepth);
     let activeCount = flakes.length;
     let write = 0;
     // Compact survivors in place, keeping their identity, order and motion.
@@ -363,10 +366,11 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       flake.y += flake.speed * seconds;
       const onVideo = video?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, accumulationSpeed) ?? false;
       const onButton = !onVideo && (buttons?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, accumulationSpeed) ?? false);
+      const onTree=!onVideo && !onButton && trees.land(previousBottom,flake.y+flake.radius,flake.x,flake.radius,accumulationSpeed);
       // Only flakes near the bottom need a surface-profile lookup.
-      if (onVideo || onButton || (flake.y + flake.radius >= height - (winterScenery ? 52 : maxDepth) &&
+      if (onVideo || onButton || onTree || (flake.y + flake.radius >= height - (winterScenery ? 52 : maxDepth) &&
           flake.y + flake.radius >= height - surfaceDepth(flake.x))) {
-        if (!onButton && !onVideo) deposit(Math.max(0, Math.min(width, flake.x)), flake.radius);
+        if (!onButton && !onVideo && !onTree) deposit(Math.max(0, Math.min(width, flake.x)), flake.radius);
         if (activeCount > targetCount) {
           activeCount--;
           continue;
@@ -393,6 +397,9 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     drawButtons(seconds);
     video?.draw(ctx, seconds);
     drawCover(seconds);
+    trees.layout(width,height,trailCenter,surfaceDepth);
+    trees.draw(ctx,seconds,height,surfaceDepth,(x,radius)=>deposit(Math.max(0,Math.min(width,x)),radius,1));
+    trees.hits(data=>controlPort?.postMessage({type:'tree-hits',trees:data}));
     ctx.restore();
     frameId = requestAnimationFrame(animate);
   }
@@ -406,7 +413,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   resize();
   updateVisibility(initial.visible);
   return {
-    inspect: () => ({renderedFrames, buttonLayerFrames, buttonContext:buttonCtx.constructor.name, particles:flakes.length, targetCount, elapsed,
+    inspect: () => ({renderedFrames, buttonLayerFrames, buttonContext:buttonCtx.constructor.name, particles:flakes.length, targetCount, elapsed, treeState:trees.inspect(),
       thread: self.constructor.name, context:ctx.constructor.name, width:canvas.width, height:canvas.height,
       running:frameId !== undefined}),
     setParticleCount,
@@ -416,6 +423,8 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       if (command.type === 'scenery') { winterScenery = command.winterScenery; settledCover=undefined; winterCover=undefined; }
       if (command.type === 'mode') realisticSnow = command.realisticSnow;
       if (command.type === 'accumulation') accumulationSpeed = normalizeAccumulation(command.speed);
+      if (command.type === 'trees') trees.enable(command.enabled);
+      if (command.type === 'shake-tree') trees.shake(command.id);
       if (command.type === 'count') setParticleCount(command.count);
       if (command.type === 'surfaces') {
         if (command.buttons) buttons.update(command.buttons, command.clearButtons);
@@ -429,7 +438,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       frameId = undefined;
       previousTime = undefined;
       spawnElapsed = 0;
-      buttons?.stop(); video?.stop();
+      trees.stop(); buttons?.stop(); video?.stop();
       flakes.length = 0;
       snow.length = 0;
       settledCover = undefined;
