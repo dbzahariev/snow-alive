@@ -41,6 +41,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   let pathCount = 0;
   let paths = [];
   let clips = [];
+  let crystals = [], rotations = [], positions = [];
   let buttonPaths = [], buttonClips = [], buttonCover = [], buttonRenders = 0;
   let queries = 0;
   let rectReads = 0;
@@ -82,7 +83,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     roundRect(...args) { this.rounded = args; }
   }
   const context = {
-    setTransform() {}, clearRect() { renders++; arcs = []; cover = []; opacities = []; paths = []; clips = []; },
+    setTransform() {}, translate(x,y) { positions.push([x,y]); }, rotate(angle) { rotations.push(angle); }, scale() {}, stroke(path) { crystals.push(path); }, clearRect() { crystals=[];rotations=[];positions=[]; renders++; arcs = []; cover = []; opacities = []; paths = []; clips = []; },
     beginPath() { cover = []; },
     fill(path) { if (path) cover = path.points; if (cover.length) paths.push(cover); },
     save() {}, restore() {}, clip(path, rule) { clips.push({ path, rule }); },
@@ -158,6 +159,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     drawingContext: context,
     evaluate(source) { return runInContext(source, world); },
     cover() { return cover; },
+    crystals:()=>({shapes:crystals,rotations,positions}),
     opacities() { return opacities; },
     pathCount() { return pathCount; },
     paths() { return [...buttonPaths,...paths]; },

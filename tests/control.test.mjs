@@ -92,7 +92,7 @@ test('ordered rapid updates, re-injection, missing Canvas, validation and protec
 
 test('popup displays actual state, updates on input, and keeps latest response', async () => {
   const handlers = {};
-  const elements = Object.fromEntries(['enabled', 'count', 'count-value', 'status', 'button-snow', 'video-snow', 'fullscreen-snow'].map(id => [id, {
+  const elements = Object.fromEntries(['enabled', 'count', 'count-value', 'status', 'realistic-snow', 'button-snow', 'video-snow', 'fullscreen-snow'].map(id => [id, {
     disabled: true, checked: false, value: '20', textContent: '',
     get valueAsNumber() { return Number(this.value); },
     addEventListener(event, fn) { handlers[`${id}:${event}`] = fn; },
@@ -103,8 +103,8 @@ test('popup displays actual state, updates on input, and keeps latest response',
     tabs: { async query() { return [{ id: 1 }]; } },
     runtime: { async sendMessage(message) {
       messages.push(message);
-      if (message.type === 'snowtab:get') return { ok: true, state: { enabled: true, count: 60, buttonSnow: true, videoProtection: true, fullscreenSnow: false } };
-      return new Promise(resolve => responses.push(response => resolve(response.ok ? { ...response, state: { buttonSnow: true, videoProtection: true, fullscreenSnow: false, ...response.state } } : response)));
+      if (message.type === 'snowtab:get') return { ok: true, state: { enabled: true, count: 60, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false } };
+      return new Promise(resolve => responses.push(response => resolve(response.ok ? { ...response, state: { buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, ...response.state } } : response)));
     } },
   };
   const document = {
@@ -116,6 +116,7 @@ test('popup displays actual state, updates on input, and keeps latest response',
   await flush();
   assert.equal(elements.enabled.checked, true); assert.equal(elements.count.value, '60');
   assert.equal(elements.enabled.disabled, false);
+  assert.equal(elements['realistic-snow'].checked, false);
   assert.equal(elements['video-snow'].checked, false, 'saved protection ON displays snowfall OFF');
   elements.count.value = '10'; handlers['count:input']();
   assert.equal(elements['count-value'].value, '10');
@@ -155,13 +156,17 @@ test('popup displays actual state, updates on input, and keeps latest response',
   assert.equal(messages.at(-1).fullscreenSnow, true, 'video toggle preserves fullscreen priority');
   responses[7]({ ok: true, state: { enabled:false, count:150, videoProtection:true, fullscreenSnow:true } }); await flush();
   assert.equal(elements['video-snow'].checked,false);
+  elements['realistic-snow'].checked=true; handlers['realistic-snow:change']();
+  assert.equal(messages.at(-1).realisticSnow,true);
+  responses[8]({ok:true,state:{enabled:false,count:150,realisticSnow:true}}); await flush();
+  assert.equal(elements['realistic-snow'].checked,true);
 });
 
 test('manifest and popup declare only requested permissions and accessible slider bounds', () => {
   const manifest = JSON.parse(readFileSync(new URL('../dist/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.version, '0.1.0');
+  assert.equal(manifest.version, '0.2.0');
   assert.equal(manifest.name, 'SnowTab');
-  assert.equal(manifest.action.default_title, 'SnowTab v0.1.0');
+  assert.equal(manifest.action.default_title, 'SnowTab v0.2.0');
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.equal(manifest.action.default_popup, 'popup.html');
   const html = readFileSync(new URL('../dist/popup.html', import.meta.url), 'utf8');
@@ -170,7 +175,7 @@ test('manifest and popup declare only requested permissions and accessible slide
   assert.ok(html.includes('Снеговалеж при видео'));
   assert.match(html, /id="video-snow"/);
   assert.match(html, /<h1>SnowTab<\/h1>/);
-  assert.match(html, /<footer class="version">v0\.1\.0<\/footer>/);
+  assert.match(html, /<footer class="version">v0\.2\.0<\/footer>/);
 });
 
 test('independent default-on preferences persist, apply globally to running tabs, and survive re-open', async () => {
@@ -211,4 +216,17 @@ test('running tab sends commands straight to the Worker port after one iframe bo
   assert.ok(page.transport().portMessages>before.portMessages);
   page.update({enabled:false});
   assert.equal(page.nodes.size,0);assert.equal(page.frames.size,0);assert.equal(page.listenerCount(),0);
+});
+
+
+test('realistic preference defaults OFF, persists and propagates to running tabs', async () => {
+  const app=extension();
+  assert.equal((await app.send({type:'snowtab:get',tabId:1})).state.realisticSnow,false);
+  await app.send({type:'snowtab:update',tabId:1,enabled:true});
+  await app.send({type:'snowtab:update',tabId:2,enabled:true});
+  await app.send({type:'snowtab:update',tabId:1,realisticSnow:true});
+  assert.equal(app.storage.realisticSnow,true);
+  assert.equal(app.tabs.get(2).state().realisticSnow,true);
+  assert.equal((await app.send({type:'snowtab:get',tabId:1})).state.realisticSnow,true);
+  assert.equal(await app.send({type:'snowtab:update',tabId:1,realisticSnow:'yes'}),undefined);
 });

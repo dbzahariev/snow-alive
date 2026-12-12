@@ -7,6 +7,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  const origin = `chrome-extension://${chrome.runtime.id}`;
  let ready = false, stopped = false;
  let controlPort: MessagePort | undefined;
+ let realisticSnow = options.realisticSnow;
  let fullscreenSnow = options.fullscreenSnow, fullscreenPaused = false, popover = false;
  const dom = createDomCoordinator(canvas as unknown as HTMLCanvasElement);
  let buttons = options.buttonSnow ? createButtonSnow(canvas as unknown as HTMLCanvasElement, false, dom) : undefined;
@@ -64,7 +65,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  function receive(event:MessageEvent) {
  if (event.source !== canvas.contentWindow || event.origin !== origin || event.data?.snowtab !== token) return;
  if (event.data.type === 'ready' && !ready) {
- ready = true; send({type:'init',...viewport(),count,visible:!document.hidden && !fullscreenPaused});
+ ready = true; send({type:'init',...viewport(),count,realisticSnow,visible:!document.hidden && !fullscreenPaused});
  // Bootstrap once through the extension document; subsequent commands bypass its event queue.
  const channel = new MessageChannel();
  canvas.contentWindow?.postMessage({snowtab:token,command:{type:'connect',port:channel.port2}}, origin, [channel.port2]);
@@ -91,6 +92,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  return {stop, getTargetParticleCount:()=>count,
  setParticleCount(value) { count=value; send({type:'count',count}); },
  setOptions(next) {
+ if(realisticSnow !== next.realisticSnow) { realisticSnow=next.realisticSnow; send({type:'mode',realisticSnow}); }
  const surfacesChanged = next.buttonSnow !== !!buttons || next.videoProtection !== !!video;
  if(fullscreenSnow !== next.fullscreenSnow) { fullscreenSnow=next.fullscreenSnow; if(document.fullscreenElement) placeCanvas(); }
  if(!next.buttonSnow && buttons) {buttons.stop();buttons=undefined;}

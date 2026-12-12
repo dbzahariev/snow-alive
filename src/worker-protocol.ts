@@ -5,10 +5,11 @@ export interface SurfaceSnapshot {
  outside: [string, unknown[]][]; bounds: [string, unknown[]][]; masks: [string, unknown[]][][];
 }
 export type Command =
- | {type:'init'; canvas:OffscreenCanvas; buttonCanvas:OffscreenCanvas; width:number; height:number; ratio:number; count:number; visible:boolean}
+ | {type:'init'; canvas:OffscreenCanvas; buttonCanvas:OffscreenCanvas; width:number; height:number; ratio:number; count:number; visible:boolean; realisticSnow:boolean}
  | {type:'resize'; width:number; height:number; ratio:number}
  | {type:'visibility'; visible:boolean}
  | {type:'count'; count:number}
+ | {type:'mode'; realisticSnow:boolean}
  | {type:'surfaces'; buttons?:SurfaceSnapshot[]; videos?:SurfaceSnapshot[]; clearButtons?:boolean; clearVideos?:boolean}
  | {type:'connect'; port:MessagePort}
  | {type:'inspect'}

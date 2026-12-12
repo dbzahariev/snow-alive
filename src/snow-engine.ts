@@ -29,6 +29,29 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   if (!buttonContext) throw new Error('Button OffscreenCanvas 2D unavailable');
   const buttonCtx = buttonContext;
   let visible = initial.visible;
+  let realisticSnow = initial.realisticSnow;
+  let crystals: Path2D[] | undefined;
+  function crystalShapes(): Path2D[] {
+    // Six reusable normalized silhouettes. No geometry construction on frames.
+    return Array.from({length:6}, (_, variant) => {
+      const path = new Path2D();
+      const segment = (x1:number,y1:number,x2:number,y2:number, angle:number) => {
+        const c=Math.cos(angle), s=Math.sin(angle);
+        path.moveTo(x1*c-y1*s,x1*s+y1*c);
+        path.lineTo(x2*c-y2*s,x2*s+y2*c);
+      };
+      for(let arm=0;arm<6;arm++) {
+        const angle=arm*Math.PI/3;
+        segment(0,0,1,0,angle);
+        for(let branch=0;branch<2+(variant%2);branch++) {
+          const x=0.32+branch*0.22, length=0.16+(variant%3)*0.045;
+          segment(x,0,x-length,length,angle);
+          segment(x,0,x-length,-length,angle);
+        }
+      }
+      return path;
+    });
+  }
   let buttonLayerFrames = 0;
   function drawButtons(seconds = 0): void {
     if (!visible) return;
@@ -189,6 +212,22 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   }
 
   function drawFlake(flake: Snowflake): void {
+    if (realisticSnow) {
+      crystals ??= crystalShapes();
+      const index=Math.min(5,Math.floor(flake.swayAmplitude-6)%6);
+      const direction=flake.swayPhase < Math.PI ? -1 : 1;
+      const angle=flake.swayPhase + elapsed*direction*(0.15+flake.swayFrequency*0.25);
+      ctx.save();
+      ctx.translate(flake.x,flake.y);
+      ctx.rotate(angle);
+      const size=flake.radius*1.8;
+      ctx.scale(size,size);
+      ctx.globalAlpha=flake.opacity*0.8;
+      ctx.strokeStyle='#fff'; ctx.lineWidth=0.12; ctx.lineCap='round';
+      ctx.stroke(crystals[index]);
+      ctx.restore();
+      return;
+    }
     ctx.beginPath();
     ctx.globalAlpha = flake.opacity;
     ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
@@ -286,6 +325,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     command(command: Command) {
       if (command.type === 'resize') { viewport = command; resize(); drawButtons(); }
       if (command.type === 'visibility') updateVisibility(command.visible);
+      if (command.type === 'mode') realisticSnow = command.realisticSnow;
       if (command.type === 'count') setParticleCount(command.count);
       if (command.type === 'surfaces') {
         if (command.buttons) buttons.update(command.buttons, command.clearButtons);

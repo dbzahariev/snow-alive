@@ -9,13 +9,15 @@ const buttonSnow = document.querySelector<HTMLInputElement>('#button-snow')!;
 // Keep the stored protection preference compatible; the UI expresses its inverse.
 const videoSnow = document.querySelector<HTMLInputElement>('#video-snow')!;
 const fullscreenSnow = document.querySelector<HTMLInputElement>('#fullscreen-snow')!;
+const realisticSnow = document.querySelector<HTMLInputElement>('#realistic-snow')!;
 let tabId: number;
 let revision = 0;
 let confirmedRevision = 0;
-let confirmed: SnowState = { enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false };
+let confirmed: SnowState = { enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false };
 
 function render(state: SnowState): void {
   enabled.checked = state.enabled;
+  realisticSnow.checked = state.realisticSnow;
   buttonSnow.checked = state.buttonSnow;
   videoSnow.checked = !state.videoProtection;
   fullscreenSnow.checked = state.fullscreenSnow;
@@ -36,7 +38,7 @@ async function update(): Promise<void> {
   try {
     const state = await request({ type: 'snowtab:update', tabId,
       enabled: enabled.checked, count: count.valueAsNumber,
-      buttonSnow: buttonSnow.checked, videoProtection: !videoSnow.checked, fullscreenSnow: fullscreenSnow.checked });
+      realisticSnow: realisticSnow.checked, buttonSnow: buttonSnow.checked, videoProtection: !videoSnow.checked, fullscreenSnow: fullscreenSnow.checked });
     if (current > confirmedRevision) {
       confirmed = state;
       confirmedRevision = current;
@@ -50,6 +52,7 @@ async function update(): Promise<void> {
   }
 }
 
+realisticSnow.addEventListener('change', () => { void update(); });
 enabled.addEventListener('change', () => { void update(); });
 count.addEventListener('input', () => { void update(); });
 buttonSnow.addEventListener('change', () => { void update(); });
@@ -64,6 +67,7 @@ void (async () => {
     confirmed = await request({ type: 'snowtab:get', tabId });
     render(confirmed);
     enabled.disabled = false;
+    realisticSnow.disabled = false;
     count.disabled = false;
     buttonSnow.disabled = false;
     videoSnow.disabled = false;
