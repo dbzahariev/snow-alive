@@ -8,11 +8,11 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
   let engine: SnowEngine | undefined;
   let canvas: HTMLIFrameElement | undefined;
   let count = 20;
-  const options: SnowOptions = { buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false };
+  const options: SnowOptions = { buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false };
 
   function settingsChanged(changes: Record<string, chrome.storage.StorageChange>, area: string): void {
     if (area !== 'local') return;
-    for (const key of ['buttonSnow', 'videoProtection', 'fullscreenSnow', 'realisticSnow'] as const) {
+    for (const key of ['buttonSnow', 'videoProtection', 'fullscreenSnow', 'realisticSnow', 'winterScenery'] as const) {
       if (typeof changes[key]?.newValue === 'boolean') options[key] = changes[key].newValue;
     }
     engine?.setOptions(options);
@@ -36,6 +36,7 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
       getState();
       if (typeof update.buttonSnow === 'boolean') options.buttonSnow = update.buttonSnow;
       if (typeof update.videoProtection === 'boolean') options.videoProtection = update.videoProtection;
+      if (typeof update.winterScenery === 'boolean') options.winterScenery = update.winterScenery;
       if (typeof update.realisticSnow === 'boolean') options.realisticSnow = update.realisticSnow;
       if (typeof update.fullscreenSnow === 'boolean') options.fullscreenSnow = update.fullscreenSnow;
       engine?.setOptions(options);

@@ -30,6 +30,9 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   const buttonCtx = buttonContext;
   let visible = initial.visible;
   let realisticSnow = initial.realisticSnow;
+  let winterScenery = initial.winterScenery;
+  let winterCover: Path2D | undefined;
+  let volumePaint: CanvasGradient | undefined, trailPaint: CanvasGradient | undefined;
   let crystals: Path2D[] | undefined;
   function crystalShapes(): Path2D[] {
     // Six reusable normalized silhouettes. No geometry construction on frames.
@@ -91,13 +94,14 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       const amount = (0.25 + radius * 0.15) * Math.exp(-distance * distance / 2);
       // Each position approaches its own persistent ceiling; valleys never fill flat.
       sample.target += amount * (1 - sample.target / sample.ceiling);
-      settledCover = undefined;
+      settledCover = undefined; winterCover = undefined;
     }
   }
 
   function drawCover(seconds: number): void {
-    if (settledCover) {
-      ctx.fill(settledCover);
+    const cached = winterScenery ? winterCover : settledCover;
+    if (cached) {
+      paintCover(cached);
       return;
     }
     const blend = 1 - Math.exp(-seconds * 3);
@@ -110,21 +114,22 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     const path = settled ? new Path2D() : ctx;
     if (!settled) ctx.beginPath();
     path.moveTo(0, height);
-    path.lineTo(0, height - snow[0].depth);
+    path.lineTo(0, height - coverDepth(0));
     for (let i = 1; i < snow.length; i++) {
       const x = snow[i].x;
       const previousX = snow[i - 1].x;
       // Midpoint quadratic segments join smoothly and stay inside the depth cap.
-      path.quadraticCurveTo(previousX, height - snow[i - 1].depth,
-        (previousX + x) / 2, height - (snow[i - 1].depth + snow[i].depth) / 2);
+      path.quadraticCurveTo(previousX, height - coverDepth(i - 1),
+        (previousX + x) / 2, height - (coverDepth(i - 1) + coverDepth(i)) / 2);
     }
-    path.lineTo(width, height - snow[snow.length - 1].depth);
+    path.lineTo(width, height - coverDepth(snow.length - 1));
     path.lineTo(width, height);
     path.closePath();
     if (settled) {
-      settledCover = path as Path2D;
-      ctx.fill(settledCover);
-    } else ctx.fill();
+      if (winterScenery) winterCover = path as Path2D;
+      else settledCover = path as Path2D;
+      paintCover(path as Path2D);
+    } else paintCover();
   }
   function createFlake(fromTop = false): Snowflake {
     const flake = {
@@ -182,6 +187,32 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     return { x: x * width, depth: 0, target: 0, ceiling: a.depth + (b.depth - a.depth) * blend };
   });
 
+  // Session-stable normalized position, with room for both shoulders at any width.
+  const trailCenter = 0.18 + Math.random() * 0.64;
+  const trailHalfWidth = 0.065;
+  // The terrain and trail are immutable for this session: cache their ratios.
+  const winterScale=snow.map((sample,index)=>{
+    const distance=Math.abs(index/(snow.length-1)-trailCenter)/trailHalfWidth;
+    const shoulder=1-Math.exp(-Math.pow(distance,4));
+    return (4+(sample.ceiling*1.7-4)*shoulder)/sample.ceiling;
+  });
+  function coverDepth(index:number):number {
+    return snow[index].depth * (winterScenery ? winterScale[index] : 1);
+  }
+  function paintCover(path?:Path2D):void {
+    if (!winterScenery) { if(path) ctx.fill(path); else ctx.fill(); return; }
+    if (!volumePaint || !trailPaint) {
+      volumePaint=ctx.createLinearGradient(0,height-52,0,height);
+      volumePaint.addColorStop(0,'#fff'); volumePaint.addColorStop(0.55,'#f7fbff'); volumePaint.addColorStop(1,'#d7e7f4');
+      trailPaint=ctx.createLinearGradient((trailCenter-trailHalfWidth)*width,0,(trailCenter+trailHalfWidth)*width,0);
+      trailPaint.addColorStop(0,'rgba(143,181,213,0)'); trailPaint.addColorStop(0.35,'rgba(143,181,213,0.28)');
+      trailPaint.addColorStop(0.65,'rgba(143,181,213,0.28)'); trailPaint.addColorStop(1,'rgba(143,181,213,0)');
+    }
+    ctx.fillStyle=volumePaint; if(path) ctx.fill(path); else ctx.fill();
+    ctx.fillStyle=trailPaint; if(path) ctx.fill(path); else ctx.fill();
+    ctx.fillStyle='#fff';
+  }
+
   function resize(): void {
     const ratio = viewport.ratio;
     if (width === viewport.width && height === viewport.height && pixelRatio === ratio) return;
@@ -196,7 +227,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     buttonCanvas.width = canvas.width;
     buttonCanvas.height = canvas.height;
     buttonCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    settledCover = undefined;
+    settledCover = undefined; winterCover = undefined; volumePaint = undefined; trailPaint = undefined;
     for (let i = 0; i < snow.length; i++) snow[i].x = i / (snow.length - 1) * width;
     for (const flake of flakes) {
       flake.x *= width / (oldWidth || 1);
@@ -208,7 +239,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     const position = Math.max(0, Math.min(1, x / (width || 1))) * (snow.length - 1);
     const left = Math.floor(position);
     const right = Math.min(left + 1, snow.length - 1);
-    return snow[left].depth + (snow[right].depth - snow[left].depth) * (position - left);
+    return coverDepth(left) + (coverDepth(right) - coverDepth(left)) * (position - left);
   }
 
   function drawFlake(flake: Snowflake): void {
@@ -284,7 +315,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       const onVideo = video?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius) ?? false;
       const onButton = !onVideo && (buttons?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius) ?? false);
       // Only flakes near the bottom need a surface-profile lookup.
-      if (onVideo || onButton || (flake.y + flake.radius >= height - maxDepth &&
+      if (onVideo || onButton || (flake.y + flake.radius >= height - (winterScenery ? 52 : maxDepth) &&
           flake.y + flake.radius >= height - surfaceDepth(flake.x))) {
         if (!onButton && !onVideo) deposit(Math.max(0, Math.min(width, flake.x)), flake.radius);
         if (activeCount > targetCount) {
@@ -333,6 +364,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     command(command: Command) {
       if (command.type === 'resize') { viewport = command; resize(); drawButtons(); }
       if (command.type === 'visibility') updateVisibility(command.visible);
+      if (command.type === 'scenery') { winterScenery = command.winterScenery; settledCover=undefined; winterCover=undefined; }
       if (command.type === 'mode') realisticSnow = command.realisticSnow;
       if (command.type === 'count') setParticleCount(command.count);
       if (command.type === 'surfaces') {

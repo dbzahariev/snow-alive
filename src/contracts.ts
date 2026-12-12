@@ -3,6 +3,7 @@ export interface SnowOptions {
   videoProtection: boolean;
   fullscreenSnow: boolean;
   realisticSnow: boolean;
+  winterScenery: boolean;
 }
 
 export interface SnowState extends SnowOptions {
@@ -15,6 +16,7 @@ export interface SnowUpdate {
   videoProtection?: boolean;
   fullscreenSnow?: boolean;
   realisticSnow?: boolean;
+  winterScenery?: boolean;
   enabled?: boolean;
   count?: number;
 }

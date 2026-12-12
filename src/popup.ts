@@ -10,13 +10,15 @@ const buttonSnow = document.querySelector<HTMLInputElement>('#button-snow')!;
 const videoSnow = document.querySelector<HTMLInputElement>('#video-snow')!;
 const fullscreenSnow = document.querySelector<HTMLInputElement>('#fullscreen-snow')!;
 const realisticSnow = document.querySelector<HTMLInputElement>('#realistic-snow')!;
+const winterScenery = document.querySelector<HTMLInputElement>('#winter-scenery')!;
 let tabId: number;
 let revision = 0;
 let confirmedRevision = 0;
-let confirmed: SnowState = { enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false };
+let confirmed: SnowState = { enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false };
 
 function render(state: SnowState): void {
   enabled.checked = state.enabled;
+  winterScenery.checked = state.winterScenery;
   realisticSnow.checked = state.realisticSnow;
   buttonSnow.checked = state.buttonSnow;
   videoSnow.checked = !state.videoProtection;
@@ -38,7 +40,7 @@ async function update(): Promise<void> {
   try {
     const state = await request({ type: 'snowtab:update', tabId,
       enabled: enabled.checked, count: count.valueAsNumber,
-      realisticSnow: realisticSnow.checked, buttonSnow: buttonSnow.checked, videoProtection: !videoSnow.checked, fullscreenSnow: fullscreenSnow.checked });
+      winterScenery: winterScenery.checked, realisticSnow: realisticSnow.checked, buttonSnow: buttonSnow.checked, videoProtection: !videoSnow.checked, fullscreenSnow: fullscreenSnow.checked });
     if (current > confirmedRevision) {
       confirmed = state;
       confirmedRevision = current;
@@ -52,6 +54,7 @@ async function update(): Promise<void> {
   }
 }
 
+winterScenery.addEventListener('change', () => { void update(); });
 realisticSnow.addEventListener('change', () => { void update(); });
 enabled.addEventListener('change', () => { void update(); });
 count.addEventListener('input', () => { void update(); });
@@ -67,6 +70,7 @@ void (async () => {
     confirmed = await request({ type: 'snowtab:get', tabId });
     render(confirmed);
     enabled.disabled = false;
+    winterScenery.disabled = false;
     realisticSnow.disabled = false;
     count.disabled = false;
     buttonSnow.disabled = false;

@@ -12,10 +12,11 @@ function validCount(value: unknown): value is number {
 
 async function handle(request: SnowRequest): Promise<SnowResponse> {
   try {
-    const saved = await chrome.storage.local.get({ particleCount: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false });
+    const saved = await chrome.storage.local.get({ particleCount: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false });
     const preferred = validCount(saved.particleCount) ? saved.particleCount : 20;
     const options = { buttonSnow: typeof saved.buttonSnow === 'boolean' ? saved.buttonSnow : true,
       videoProtection: typeof saved.videoProtection === 'boolean' ? saved.videoProtection : true,
+      winterScenery: typeof saved.winterScenery === 'boolean' ? saved.winterScenery : false,
       realisticSnow: typeof saved.realisticSnow === 'boolean' ? saved.realisticSnow : false,
       fullscreenSnow: typeof saved.fullscreenSnow === 'boolean' ? saved.fullscreenSnow : false };
     const target = { tabId: request.tabId };
@@ -26,6 +27,7 @@ async function handle(request: SnowRequest): Promise<SnowResponse> {
     if (request.type === 'snowtab:update') {
       if (request.buttonSnow !== undefined) options.buttonSnow = request.buttonSnow;
       if (request.videoProtection !== undefined) options.videoProtection = request.videoProtection;
+      if (request.winterScenery !== undefined) options.winterScenery = request.winterScenery;
       if (request.realisticSnow !== undefined) options.realisticSnow = request.realisticSnow;
       if (request.fullscreenSnow !== undefined) options.fullscreenSnow = request.fullscreenSnow;
       await chrome.storage.local.set(options);
@@ -57,6 +59,7 @@ chrome.runtime.onMessage.addListener((request: SnowRequest, sender, sendResponse
       (request.buttonSnow !== undefined && typeof request.buttonSnow !== 'boolean') ||
       (request.videoProtection !== undefined && typeof request.videoProtection !== 'boolean') ||
       (request.fullscreenSnow !== undefined && typeof request.fullscreenSnow !== 'boolean') ||
+      (request.winterScenery !== undefined && typeof request.winterScenery !== 'boolean') ||
       (request.realisticSnow !== undefined && typeof request.realisticSnow !== 'boolean') ||
       (request.enabled !== undefined && typeof request.enabled !== 'boolean')) return false;
 

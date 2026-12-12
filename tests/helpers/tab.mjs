@@ -41,6 +41,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
   let pathCount = 0;
   let paths = [];
   let clips = [];
+  const gradients = [];
   let crystals = [], rotations = [], positions = [], projections = [];
   let buttonPaths = [], buttonClips = [], buttonCover = [], buttonRenders = 0;
   let queries = 0;
@@ -83,6 +84,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     roundRect(...args) { this.rounded = args; }
   }
   const context = {
+    createLinearGradient(...coordinates) { const stops=[];const gradient={coordinates,stops,addColorStop(...stop){stops.push(stop);}};gradients.push(gradient);return gradient; },
     transform(...matrix) { projections.push(matrix); }, setTransform() {}, translate(x,y) { positions.push([x,y]); }, rotate(angle) { rotations.push(angle); }, scale() {}, stroke(path) { crystals.push(path); }, clearRect() { crystals=[];rotations=[];positions=[];projections=[]; renders++; arcs = []; cover = []; opacities = []; paths = []; clips = []; },
     beginPath() { cover = []; },
     fill(path) { if (path) cover = path.points; if (cover.length) paths.push(cover); },
@@ -159,6 +161,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     drawingContext: context,
     evaluate(source) { return runInContext(source, world); },
     cover() { return cover; },
+    gradients:()=>gradients,
     crystals:()=>({shapes:crystals,rotations,positions,projections}),
     opacities() { return opacities; },
     pathCount() { return pathCount; },

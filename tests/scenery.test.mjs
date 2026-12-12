@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {tab} from './helpers/tab.mjs';
+
+test('winter cover grows gradually with a stable inset blue trail and preserves live switches',()=>{
+ const page=tab();page.click();page.tick(0);
+ assert.equal(page.state().winterScenery,false);assert.equal(page.gradients().length,0);
+ const buffers=page.backingBuffers(),reads=page.domReads();
+ page.update({winterScenery:true});
+ for(let frame=1;frame<=800;frame++)page.tick(frame*100);
+ const gradients=page.gradients();assert.equal(gradients.length,2,'paints cached between frames');
+ const lane=gradients[1].coordinates;assert.ok(lane[0]>=0 && lane[2]<=1000);
+ const center=(lane[0]+lane[2])/2;
+ const points=page.cover();
+ const depthAt=x=>800-points.reduce((a,b)=>Math.abs(b[0]-x)<Math.abs(a[0]-x)?b:a)[1];
+ const centerDepth=depthAt(center), left=depthAt(center-110), right=depthAt(center+110);
+ assert.ok(centerDepth>0 && centerDepth<4.2);
+ assert.ok(left>centerDepth && right>centerDepth,'both drifts rise above the persistent trail');
+ assert.ok(Math.max(...points.map(p=>800-p[1]))<=52);
+ page.emit('document:scroll');page.flushLayout();page.update({count:50});page.tick(80100);
+ assert.deepEqual(page.gradients()[1].coordinates,lane,'scroll and intensity never move the trail');
+ const cover=page.cover(),work=page.work();page.update({winterScenery:false});
+ assert.deepEqual(page.work(),work);assert.deepEqual(page.cover(),cover,'switch does not clear snow');
+ page.tick(80200);page.update({winterScenery:true,realisticSnow:true});page.tick(80300);
+ assert.deepEqual(page.gradients()[1].coordinates,lane);assert.ok(page.crystals().shapes.length>0);
+ page.backingBuffers().forEach((b,i)=>assert.equal(b,buffers[i]));
+ assert.equal(page.nodes.size,1);assert.equal(page.frames.size,1);
+ assert.equal(page.domReads().queries,reads.queries);
+ page.window.innerWidth=400;page.emit('window:resize');page.tick(80400);
+ const resized=page.gradients().at(-1).coordinates;assert.ok(resized[0]>=0 && resized[2]<=400);
+ assert.ok(Math.abs((resized[0]+resized[2])/800-center/1000)<1e-10,'resize retains normalized placement');
+ page.update({enabled:false});page.update({enabled:true});page.tick(0);page.tick(100);
+ const fresh=page.gradients().at(-1).coordinates;
+ assert.notDeepEqual(fresh,resized,'a new start chooses a new trail');
+ page.update({enabled:false});assert.equal(page.frames.size,0);
+});
