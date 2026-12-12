@@ -35,3 +35,30 @@ test('original mode preserves the v0.1.0 circle motion when realistic mode stays
   for(let i=0;i<20;i++) assert.deepEqual(a.tick(i*20),b.tick(i*20));
   a.update({enabled:false});b.update({enabled:false});
 });
+
+
+test('spatial tumbling projects both axes smoothly with individual phases and no new paths',()=>{
+  const page=tab();page.click();page.update({realisticSnow:true});page.tick(0);
+  let previous=page.crystals().projections.map(m=>Array.from(m));
+  assert.equal(previous.length,150);
+  assert.equal(new Set(previous.map(m=>m.join(','))).size,150,'individual orientations');
+  const count=page.pathCount();let edgeOn=false,front=false,back=false;
+  for(let frame=1;frame<=120;frame++) {
+    page.tick(frame*20);
+    const matrices=page.crystals().projections;
+    matrices.forEach((m,i)=>{
+      assert.ok(m.every(Number.isFinite));
+      assert.equal(m[1],0);assert.equal(m[4],0);assert.equal(m[5],0);
+      assert.ok(Math.abs(m[0])<=1 && Math.abs(m[3])<=1 && Math.abs(m[2])<=1);
+      m.forEach((value,k)=>assert.ok(Math.abs(value-previous[i][k])<0.04,'smooth inter-frame projection'));
+      edgeOn ||= Math.abs(m[0]*m[3])<0.03;
+      front ||= m[0]*m[3]>0.5;back ||= m[0]*m[3]<-0.5;
+    });
+    previous=matrices.map(m=>Array.from(m));
+  }
+  assert.ok(edgeOn && front && back,'flakes expose front, edge and back orientations');
+  assert.equal(page.pathCount(),count,'projection reuses cached geometry');
+  page.update({realisticSnow:false});page.tick(2500);
+  assert.equal(page.crystals().projections.length,0,'classic circles never use spatial transforms');
+  page.update({enabled:false});
+});

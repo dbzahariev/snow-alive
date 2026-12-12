@@ -222,6 +222,14 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       ctx.rotate(angle);
       const size=flake.radius*1.8;
       ctx.scale(size,size);
+      // Orthographic projection of Ry * Rx onto the Canvas plane. Derive stable
+      // per-flake phases/rates from existing attributes without consuming random
+      // values or changing the classic particle trajectory.
+      const flipX=flake.swayPhase + elapsed*direction*(0.38+flake.swayFrequency*0.32);
+      const flipY=flake.opacity*Math.PI*2 - elapsed*direction*(0.28+flake.radius*0.09);
+      const cosX=Math.cos(flipX), cosY=Math.cos(flipY);
+      const shear=Math.sin(flipY)*Math.sin(flipX);
+      ctx.transform(cosY,0,shear,cosX,0,0);
       ctx.globalAlpha=flake.opacity*0.8;
       ctx.strokeStyle='#fff'; ctx.lineWidth=0.12; ctx.lineCap='round';
       ctx.stroke(crystals[index]);
