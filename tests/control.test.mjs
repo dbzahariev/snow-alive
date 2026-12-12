@@ -92,7 +92,7 @@ test('ordered rapid updates, re-injection, missing Canvas, validation and protec
 
 test('popup displays actual state, updates on input, and keeps latest response', async () => {
   const handlers = {};
-  const elements = Object.fromEntries(['enabled', 'count', 'count-value', 'status', 'button-snow', 'video-protection', 'fullscreen-snow'].map(id => [id, {
+  const elements = Object.fromEntries(['enabled', 'count', 'count-value', 'status', 'button-snow', 'video-snow', 'fullscreen-snow'].map(id => [id, {
     disabled: true, checked: false, value: '20', textContent: '',
     get valueAsNumber() { return Number(this.value); },
     addEventListener(event, fn) { handlers[`${id}:${event}`] = fn; },
@@ -116,6 +116,7 @@ test('popup displays actual state, updates on input, and keeps latest response',
   await flush();
   assert.equal(elements.enabled.checked, true); assert.equal(elements.count.value, '60');
   assert.equal(elements.enabled.disabled, false);
+  assert.equal(elements['video-snow'].checked, false, 'saved protection ON displays snowfall OFF');
   elements.count.value = '10'; handlers['count:input']();
   assert.equal(elements['count-value'].value, '10');
   elements.count.value = '150'; handlers['count:input']();
@@ -136,12 +137,12 @@ test('popup displays actual state, updates on input, and keeps latest response',
   assert.equal(messages.at(-1).buttonSnow, false);
   assert.equal(messages.at(-1).videoProtection, true);
   responses[4]({ ok: true, state: { enabled: false, count: 150, buttonSnow: false, videoProtection: true, fullscreenSnow: false } }); await flush();
-  elements['video-protection'].checked = false; handlers['video-protection:change']();
+  elements['video-snow'].checked = true; handlers['video-snow:change']();
   assert.equal(messages.at(-1).buttonSnow, false);
   assert.equal(messages.at(-1).videoProtection, false);
   responses[5]({ ok: true, state: { enabled: false, count: 150, buttonSnow: false, videoProtection: false } }); await flush();
   assert.equal(elements['button-snow'].checked, false);
-  assert.equal(elements['video-protection'].checked, false);
+  assert.equal(elements['video-snow'].checked, true);
   assert.equal(elements['fullscreen-snow'].checked, false);
   assert.equal(elements['fullscreen-snow'].disabled, false);
   elements['fullscreen-snow'].checked = true; handlers['fullscreen-snow:change']();
@@ -149,16 +150,23 @@ test('popup displays actual state, updates on input, and keeps latest response',
   assert.equal(messages.at(-1).videoProtection, false);
   responses[6]({ ok: true, state: { enabled: false, count: 150, buttonSnow: false, videoProtection: false, fullscreenSnow: true } }); await flush();
   assert.equal(elements['fullscreen-snow'].checked, true);
+  elements['video-snow'].checked = false; handlers['video-snow:change']();
+  assert.equal(messages.at(-1).videoProtection, true, 'snowfall OFF enables protection');
+  assert.equal(messages.at(-1).fullscreenSnow, true, 'video toggle preserves fullscreen priority');
+  responses[7]({ ok: true, state: { enabled:false, count:150, videoProtection:true, fullscreenSnow:true } }); await flush();
+  assert.equal(elements['video-snow'].checked,false);
 });
 
 test('manifest and popup declare only requested permissions and accessible slider bounds', () => {
   const manifest = JSON.parse(readFileSync(new URL('../dist/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.version, '0.0.11.2');
+  assert.equal(manifest.version, '0.0.12.2');
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.equal(manifest.action.default_popup, 'popup.html');
   const html = readFileSync(new URL('../dist/popup.html', import.meta.url), 'utf8');
   assert.match(html, /min="10" max="150" step="10" value="20"/);
   assert.match(html, /role="switch"/);
+  assert.ok(html.includes('Снеговалеж при видео'));
+  assert.match(html, /id="video-snow"/);
 });
 
 test('independent default-on preferences persist, apply globally to running tabs, and survive re-open', async () => {

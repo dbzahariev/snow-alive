@@ -146,7 +146,7 @@ test('hover/focus style changes keep snow visible and avoid full DOM scans or hi
   for (let i = 0; i < 12; i++) { snow.land(0, 120, 180, 3); snow.draw(ctx, 0.1); }
   const original = page.paths().at(-1);
   const reads = page.domReads();
-  buttons[0].closest = () => buttons[0];
+  buttons[0].closest = selector => selector.includes('[role="button"]') ? buttons[0] : null;
   page.emit('document:pointerover', { target: buttons[0] });
   ctx.clearRect(); snow.draw(ctx, 0);
   assert.deepEqual(page.paths().at(-1), original, 'pending hover checks must not hide snow');
@@ -476,5 +476,34 @@ test('rapid repeated shedding has a bounded budget without erasing airborne snow
   snow.draw(ctx,10000);
   ctx.clearRect(); snow.draw(ctx,0); assert.equal(page.paths().length,0);
   assert.equal(snow.land(0,200,180,3),true,'released budget becomes available again');
+  snow.stop();
+});
+
+
+test('player controls and timeline sliders never accumulate in normal or fullscreen mode', () => {
+  const controls=[button(),button({left:300}),button({left:500}),button({left:700})];
+  const roots=['#movie_player','.html5-video-player','.plyr__controls'];
+  controls.slice(0,3).forEach((control,i)=>{
+    control.closest=selector=>selector.split(',').includes(roots[i]) ? {} : null;
+  });
+  controls[1].getAttribute=name=>name==='role'?'slider':null;
+  const {page,snow,ctx}=setup(controls);
+  assert.equal(snow.snapshot().length,1,'only the external control enters the geometry cache');
+  for(const fullscreen of [null,{tagName:'DIV'}]) {
+    page.document.fullscreenElement=fullscreen;page.emit('document:fullscreenchange');page.flushLayout();
+    const reads=page.domReads();
+    for(let i=0;i<20;i++) {
+      for(const control of controls.slice(0,3)) assert.equal(snow.land(0,120,control.rect.left+80,3),false);
+      assert.equal(snow.land(0,120,780,3),true);
+      snow.draw(ctx,0.1);
+    }
+    assert.deepEqual(page.domReads(),reads,'no frame-time DOM checks');
+  }
+  assert.ok(page.paths().length>0,'external control still accumulates');
+  // Reparenting an existing control into a player removes it from the next cache.
+  controls[3].closest=selector=>selector.includes('#movie_player')?{}:null;
+  page.mutate(controls[3]);page.flushLayout();
+  assert.equal(snow.snapshot().length,0);
+  assert.equal(snow.land(0,120,780,3),false);
   snow.stop();
 });

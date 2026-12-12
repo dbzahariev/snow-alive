@@ -142,7 +142,7 @@ test('real YouTube structure: viewport BODY overflow, hidden inner video, stable
   snow.stop(); assert.equal(page.listenerCount(), 0);
 });
 
-test('fullscreen preference pauses by default, reuses Canvas and loop, protects independently and cleans up', () => {
+test('fullscreen preference pauses by default, bypasses video protection, reuses Canvas and cleans up', () => {
   const player = media({ tagName: 'DIV', top: 0, left: 0, width: 1000, height: 800 });
   player.matches = selector => selector.includes('#movie_player');
   player.append = function(canvas) { canvas.parentElement = this; };
@@ -153,7 +153,8 @@ test('fullscreen preference pauses by default, reuses Canvas and loop, protects 
   assert.equal(page.state().enabled, true);
   page.settings({ fullscreenSnow: true }); page.flushLayout(); page.tick(10000);
   assert.equal(canvas.parentElement, player); assert.equal(page.frames.size, 1);
-  assert.ok(page.clips().some(clip => clip.path.rounded));
+  assert.equal(page.clips().length,0,'fullscreen snow overrides the saved video protection');
+  assert.equal(page.state().videoProtection,true);
   page.update({ videoProtection: false }); page.tick(10100);
   assert.equal(page.clips().length, 0);
   page.settings({ fullscreenSnow: false }); assert.equal(page.frames.size, 0);
@@ -326,3 +327,41 @@ test('independent button Canvas uses the existing video mask and updates it with
   page.update({videoProtection:false});assert.equal(page.buttonClips().length,0);
   page.update({enabled:false});
 });
+
+
+for (const fullscreenSnow of [false,true]) for (const videoProtection of [false,true]) {
+  test(`fullscreen priority: fullscreen=${fullscreenSnow}, video protection=${videoProtection}`, () => {
+    const player=media({tagName:'DIV',top:0,left:0,width:1000,height:800});
+    player.matches=selector=>selector.includes('#movie_player');
+    player.append=function(canvas){canvas.parentElement=this;};
+    const page=tab({videos:[player]}); page.click();
+    page.update({fullscreenSnow,videoProtection}); page.tick(0);
+    const canvas=page.nodes.get('snowtab-canvas'), buffers=page.backingBuffers();
+    const normal=()=>{
+      assert.equal(page.frames.size,1);
+      assert.equal(page.clips().some(c=>c.path.rounded),page.state().videoProtection);
+      assert.equal(canvas.parentElement,page.document.documentElement);
+    };
+    normal();
+    page.document.fullscreenElement=player; page.emit('document:fullscreenchange');
+    assert.equal(page.state().videoProtection,videoProtection,'entry never changes preference');
+    assert.equal(page.frames.size,fullscreenSnow?1:0);
+    if(fullscreenSnow){page.tick(100);assert.equal(page.clips().length,0);assert.equal(page.buttonClips().length,0);}
+    for(const protection of [!videoProtection,videoProtection]) {
+      page.settings({videoProtection:protection});
+      assert.equal(page.state().videoProtection,protection);
+      assert.equal(page.frames.size,fullscreenSnow?1:0);
+      if(fullscreenSnow){page.tick(protection?200:300);assert.equal(page.clips().length,0);}
+    }
+    page.settings({fullscreenSnow:!fullscreenSnow});
+    assert.equal(page.frames.size,fullscreenSnow?0:1,'live fullscreen preference applies immediately');
+    if(!fullscreenSnow){page.tick(400);assert.equal(page.clips().length,0);}
+    page.settings({fullscreenSnow});
+    page.document.fullscreenElement=null; page.emit('document:fullscreenchange');page.tick(500);
+    normal();
+    assert.equal(page.state().videoProtection,videoProtection,'exit restores saved video protection');
+    assert.equal(page.nodes.size,1);assert.equal(page.nodes.get('snowtab-canvas'),canvas);
+    page.backingBuffers().forEach((buffer,i)=>assert.equal(buffer,buffers[i],'same Worker backing buffers'));
+    page.update({enabled:false});assert.equal(page.frames.size,0);assert.equal(page.listenerCount(),0);
+  });
+}

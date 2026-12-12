@@ -19,12 +19,15 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  }
  let lastButtons: unknown, lastVideo: unknown;
  function geometry() {
- const b = buttons ? `${buttons.revision()}` : 'off', v = video ? `${video.revision()}` : 'off';
+ // Fullscreen owns visibility; temporarily bypass video masks without changing
+ // the saved preference or the cached video geometry/history.
+ const fullscreen = !!document.fullscreenElement;
+ const b = buttons ? `${buttons.revision()}` : 'off', v = fullscreen ? 'fullscreen' : video ? `${video.revision()}` : 'off';
  if (!ready || (b === lastButtons && v === lastVideo)) return;
  const buttonChanged = b !== lastButtons, videoChanged = v !== lastVideo;
  lastButtons=b; lastVideo=v;
  send({type:'surfaces',...(buttonChanged ? {buttons:buttons?.snapshot() ?? [],clearButtons:!buttons} : {}),
- ...(videoChanged ? {videos:video?.snapshot() ?? [],clearVideos:!video} : {})}); }
+ ...(videoChanged ? {videos:fullscreen ? [] : video?.snapshot() ?? [],clearVideos:!video} : {})}); }
  const unsubscribe = dom.onFlush(geometry);
  function resize() {
  canvas.style.setProperty('width', `${window.innerWidth}px`, 'important');
@@ -52,6 +55,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
       canvas.showPopover();
       popover = true;
     }
+    geometry();
     resize();
     updateVisibility();
   }

@@ -43,6 +43,8 @@ interface Surface {
 
 const selector = 'button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],a[href],summary';
 const playerSelector = '#movie_player,.html5-video-player,.video-js,.plyr,.jwplayer,[data-player]';
+// Player controls never receive button accumulation, regardless of video/fullscreen preferences.
+const playerControlsSelector = playerSelector + ',.vjs-control-bar,.plyr__controls,.jw-controls,.mejs__controls,.mejs-controls,.shaka-controls-container,media-controller';
 const thumbnailSelector = 'yt-lockup-view-model,ytd-compact-video-renderer,ytd-rich-grid-media,ytd-rich-item-renderer';
 const sampleCount = 33;
 const maxSurfaces = 200;
@@ -240,6 +242,9 @@ export function createButtonSnow(canvas: HTMLCanvasElement, video = false, share
         continue;
       }
       cache.set(element, null);
+      if (!video && element.closest?.(playerControlsSelector)) {
+        history.delete(element); exposureQueue.delete(element); continue;
+      }
       if (!element.isConnected || element === canvas) continue;
       const boxElement = video ? (element.closest?.(playerSelector) as HTMLElement | null) ?? element : element;
       const rect = coordinator.rect(boxElement);
