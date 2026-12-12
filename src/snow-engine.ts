@@ -32,6 +32,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   let realisticSnow = initial.realisticSnow;
   let winterScenery = initial.winterScenery;
   let winterCover: Path2D | undefined;
+  let trailPath: Path2D | undefined;
   let volumePaint: CanvasGradient | undefined, trailPaint: CanvasGradient | undefined;
   let crystals: Path2D[] | undefined;
   function crystalShapes(): Path2D[] {
@@ -104,6 +105,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       paintCover(cached);
       return;
     }
+    trailPath = undefined;
     const blend = 1 - Math.exp(-seconds * 3);
     let settled = true;
     for (const sample of snow) {
@@ -205,11 +207,25 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       volumePaint=ctx.createLinearGradient(0,height-52,0,height);
       volumePaint.addColorStop(0,'#fff'); volumePaint.addColorStop(0.55,'#f7fbff'); volumePaint.addColorStop(1,'#d7e7f4');
       trailPaint=ctx.createLinearGradient((trailCenter-trailHalfWidth)*width,0,(trailCenter+trailHalfWidth)*width,0);
-      trailPaint.addColorStop(0,'rgba(143,181,213,0)'); trailPaint.addColorStop(0.35,'rgba(143,181,213,0.28)');
-      trailPaint.addColorStop(0.65,'rgba(143,181,213,0.28)'); trailPaint.addColorStop(1,'rgba(143,181,213,0)');
+      trailPaint.addColorStop(0,'rgba(143,181,213,0)'); trailPaint.addColorStop(0.22,'rgba(115,145,174,0.82)');
+      trailPaint.addColorStop(0.78,'rgba(115,145,174,0.82)'); trailPaint.addColorStop(1,'rgba(143,181,213,0)');
     }
     ctx.fillStyle=volumePaint; if(path) ctx.fill(path); else ctx.fill();
-    ctx.fillStyle=trailPaint; if(path) ctx.fill(path); else ctx.fill();
+    if (!trailPath) {
+      const center=trailCenter*width, half=trailHalfWidth*width;
+      const left=Math.max(0,Math.round((trailCenter-trailHalfWidth)*128));
+      const right=Math.min(128,Math.round((trailCenter+trailHalfWidth)*128));
+      // Only the painted packed surface gains perspective; collision terrain and
+      // the approved drift silhouette remain unchanged. Grow with nearby snow.
+      const rise=Math.max(coverDepth(left),coverDepth(right))*0.85;
+      trailPath=new Path2D();
+      trailPath.moveTo(center-half*0.22,height-rise);
+      trailPath.quadraticCurveTo(center,height-rise-1,center+half*0.22,height-rise);
+      trailPath.lineTo(center+half*0.9,height);
+      trailPath.lineTo(center-half*0.9,height);
+      trailPath.closePath();
+    }
+    ctx.fillStyle=trailPaint; ctx.fill(trailPath);
     ctx.fillStyle='#fff';
   }
 
@@ -227,7 +243,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     buttonCanvas.width = canvas.width;
     buttonCanvas.height = canvas.height;
     buttonCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    settledCover = undefined; winterCover = undefined; volumePaint = undefined; trailPaint = undefined;
+    settledCover = undefined; winterCover = undefined; trailPath = undefined; volumePaint = undefined; trailPaint = undefined;
     for (let i = 0; i < snow.length; i++) snow[i].x = i / (snow.length - 1) * width;
     for (const flake of flakes) {
       flake.x *= width / (oldWidth || 1);

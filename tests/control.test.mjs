@@ -168,9 +168,9 @@ test('popup displays actual state, updates on input, and keeps latest response',
 
 test('manifest and popup declare only requested permissions and accessible slider bounds', () => {
   const manifest = JSON.parse(readFileSync(new URL('../dist/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.version, '0.3.0');
+  assert.equal(manifest.version, '0.3.0.1');
   assert.equal(manifest.name, 'SnowTab');
-  assert.equal(manifest.action.default_title, 'SnowTab v0.3.0');
+  assert.equal(manifest.action.default_title, 'SnowTab v0.3.0.1');
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.equal(manifest.action.default_popup, 'popup.html');
   const html = readFileSync(new URL('../dist/popup.html', import.meta.url), 'utf8');
@@ -179,7 +179,7 @@ test('manifest and popup declare only requested permissions and accessible slide
   assert.ok(html.includes('Снеговалеж при видео'));
   assert.match(html, /id="video-snow"/);
   assert.match(html, /<h1>SnowTab<\/h1>/);
-  assert.match(html, /<footer class="version">v0\.3\.0<\/footer>/);
+  assert.match(html, /<footer class="version">v0\.3\.0\.1<\/footer>/);
 });
 
 test('independent default-on preferences persist, apply globally to running tabs, and survive re-open', async () => {
