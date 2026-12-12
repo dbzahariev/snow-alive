@@ -11,7 +11,7 @@ function validCount(value: unknown): value is number {
 }
 
 function validSpeed(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 3 && Math.abs(value*10-Math.round(value*10)) < 1e-8;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10 && Math.abs(value*10-Math.round(value*10)) < 1e-8;
 }
 
 async function handle(request: SnowRequest): Promise<SnowResponse> {

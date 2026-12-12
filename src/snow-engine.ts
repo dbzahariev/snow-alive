@@ -17,7 +17,8 @@ import type { Command } from './worker-protocol';
 
 function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'init'}>) {
   const count = initial.count;
-  let accumulationSpeed = initial.accumulationSpeed;
+  const normalizeAccumulation = (speed:number) => Number.isFinite(speed) ? Math.max(0,Math.min(10,Math.round(speed*10)/10)) : 1;
+  let accumulationSpeed = normalizeAccumulation(initial.accumulationSpeed);
   let viewport = {width:initial.width, height:initial.height, ratio:initial.ratio};
   const context = canvas.getContext('2d');
   if (!context) {
@@ -414,7 +415,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       if (command.type === 'visibility') updateVisibility(command.visible);
       if (command.type === 'scenery') { winterScenery = command.winterScenery; settledCover=undefined; winterCover=undefined; }
       if (command.type === 'mode') realisticSnow = command.realisticSnow;
-      if (command.type === 'accumulation') accumulationSpeed = command.speed;
+      if (command.type === 'accumulation') accumulationSpeed = normalizeAccumulation(command.speed);
       if (command.type === 'count') setParticleCount(command.count);
       if (command.type === 'surfaces') {
         if (command.buttons) buttons.update(command.buttons, command.clearButtons);

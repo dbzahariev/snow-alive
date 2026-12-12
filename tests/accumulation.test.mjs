@@ -6,9 +6,10 @@ test('zero prevents floor deposits, live multiplier preserves particles and exis
  const page=tab();page.click();page.update({accumulationSpeed:0});
  for(let i=0;i<=100;i++)page.tick(i*100);
  assert.ok(page.cover().every(([,y])=>y===800));
- const buffers=page.backingBuffers(),work=page.work();page.update({accumulationSpeed:3});assert.deepEqual(page.work(),work);
+ const buffers=page.backingBuffers(),work=page.work();page.update({accumulationSpeed:10});assert.deepEqual(page.work(),work);
  for(let i=101;i<=200;i++)page.tick(i*100);
  assert.ok(page.cover().some(([,y])=>y<799));
+ assert.ok(page.cover().every(([,y])=>y>=770),'floor height remains capped at 30px');
  assert.equal(page.tick(20100).length,150,'multiplier never spawns virtual particles');
  page.update({accumulationSpeed:0});
  for(let i=202;i<=300;i++)page.tick(i*100);

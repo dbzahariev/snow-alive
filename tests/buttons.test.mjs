@@ -511,12 +511,12 @@ test('player controls and timeline sliders never accumulate in normal or fullscr
 
 test('button multiplier supports zero, capped virtual deposits and equivalent count-times-speed rates',()=>{
  const paths=[];
- for(const [count,speed] of [[100,1.5],[150,1],[50,2],[100,1],[150,3],[450,1]]){
+ for(const [count,speed] of [[100,1.5],[150,1],[50,2],[100,1],[150,3],[450,1],[150,10],[1500,1]]){
   const {snow,ctx,page}=setup([button({radius:'0px'})]);
   for(let i=0;i<count;i++)assert.equal(snow.land(0,120,180,3,speed),true);
   snow.draw(ctx,10);paths.push(page.paths().at(-1).map(p=>Array.from(p)));snow.stop();
  }
- for(const [a,b] of [[0,1],[2,3],[4,5]]) paths[a].forEach((p,i)=>assert.ok(Math.abs(p[1]-paths[b][i][1])<0.000002));
+ for(const [a,b] of [[0,1],[2,3],[4,5],[6,7]]) paths[a].forEach((p,i)=>assert.ok(Math.abs(p[1]-paths[b][i][1])<0.000002));
  const {snow,ctx,page}=setup([button({radius:'0px'})]);
  for(let i=0;i<100;i++)snow.land(0,120,180,3,0);
  snow.draw(ctx,10);assert.equal(page.paths().length,0);

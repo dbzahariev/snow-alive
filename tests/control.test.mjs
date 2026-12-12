@@ -172,9 +172,9 @@ test('popup displays actual state, updates on input, and keeps latest response',
 
 test('manifest and popup declare only requested permissions and accessible slider bounds', () => {
   const manifest = JSON.parse(readFileSync(new URL('../dist/manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.version, '0.3.1');
+  assert.equal(manifest.version, '0.3.1.1');
   assert.equal(manifest.name, 'SnowTab');
-  assert.equal(manifest.action.default_title, 'SnowTab v0.3.1');
+  assert.equal(manifest.action.default_title, 'SnowTab v0.3.1.1');
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.equal(manifest.action.default_popup, 'popup.html');
   const html = readFileSync(new URL('../dist/popup.html', import.meta.url), 'utf8');
@@ -182,8 +182,9 @@ test('manifest and popup declare only requested permissions and accessible slide
   assert.match(html, /role="switch"/);
   assert.ok(html.includes('Снеговалеж при видео'));
   assert.match(html, /id="video-snow"/);
+  assert.match(html, /id="accumulation-speed"[^>]*min="0" max="10" step="0.1" value="1"/);
   assert.match(html, /<h1>SnowTab<\/h1>/);
-  assert.match(html, /<footer class="version">v0\.3\.1<\/footer>/);
+  assert.match(html, /<footer class="version">v0\.3\.1\.1<\/footer>/);
 });
 
 test('independent default-on preferences persist, apply globally to running tabs, and survive re-open', async () => {
@@ -255,10 +256,10 @@ test('winter scenery defaults OFF, persists and propagates without replacing exi
 test('accumulation speed defaults to one, persists live across tabs and validates tenths',async()=>{
  const app=extension();assert.equal((await app.send({type:'snowtab:get',tabId:1})).state.accumulationSpeed,1);
  await app.send({type:'snowtab:update',tabId:1,enabled:true});await app.send({type:'snowtab:update',tabId:2,enabled:true});
- for(const speed of [0,1.5,3]){
+ for(const speed of [0,1.5,3,3.1,10]){
   await app.send({type:'snowtab:update',tabId:1,accumulationSpeed:speed});
   assert.equal(app.storage.accumulationSpeed,speed);assert.equal(app.tabs.get(2).state().accumulationSpeed,speed);
   assert.equal((await app.send({type:'snowtab:get',tabId:1})).state.accumulationSpeed,speed);
  }
- for(const speed of [-0.1,3.1,0.15,'1',NaN]) assert.equal(await app.send({type:'snowtab:update',tabId:1,accumulationSpeed:speed}),undefined);
+ for(const speed of [-0.1,10.1,0.15,'1',NaN]) assert.equal(await app.send({type:'snowtab:update',tabId:1,accumulationSpeed:speed}),undefined);
 });

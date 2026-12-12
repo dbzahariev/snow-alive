@@ -15,7 +15,7 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
     for (const key of ['buttonSnow', 'videoProtection', 'fullscreenSnow', 'realisticSnow', 'winterScenery'] as const) {
       if (typeof changes[key]?.newValue === 'boolean') options[key] = changes[key].newValue;
     }
-    if (typeof changes.accumulationSpeed?.newValue === 'number') options.accumulationSpeed = Math.max(0,Math.min(3,Math.round(changes.accumulationSpeed.newValue*10)/10));
+    if (typeof changes.accumulationSpeed?.newValue === 'number') options.accumulationSpeed = Math.max(0,Math.min(10,Math.round(changes.accumulationSpeed.newValue*10)/10));
     engine?.setOptions(options);
   }
 
@@ -35,7 +35,7 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
     getState,
     update(update) {
       getState();
-      if (typeof update.accumulationSpeed === 'number' && Number.isFinite(update.accumulationSpeed)) options.accumulationSpeed = Math.max(0,Math.min(3,Math.round(update.accumulationSpeed*10)/10));
+      if (typeof update.accumulationSpeed === 'number' && Number.isFinite(update.accumulationSpeed)) options.accumulationSpeed = Math.max(0,Math.min(10,Math.round(update.accumulationSpeed*10)/10));
       if (typeof update.buttonSnow === 'boolean') options.buttonSnow = update.buttonSnow;
       if (typeof update.videoProtection === 'boolean') options.videoProtection = update.videoProtection;
       if (typeof update.winterScenery === 'boolean') options.winterScenery = update.winterScenery;
