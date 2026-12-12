@@ -63,11 +63,11 @@ test('scroll, resize, mutations and removal update only the coalesced geometry c
   ctx.clearRect(); snow.draw(ctx, 0);
   const moved = page.paths().at(-1);
   assert.equal(moved.length, original.length);
-  moved.forEach(([x, y], i) => { assert.equal(x, original[i][0]); assert.ok(Math.abs(y - original[i][1] - 80) < 1e-8); });
+  moved.forEach(([x, y], i) => { assert.equal(x, original[i][0]); assert.ok(Math.abs(y - original[i][1]) < 1e-8); });
   buttons[0].rect.width = 200;
   page.emit('window:resize'); page.flushLayout();
   ctx.clearRect(); snow.draw(ctx, 0);
-  assert.equal(page.clips().find(clip => clip.rule === 'evenodd').path.rounded[2], 200);
+  assert.equal(snow.snapshot()[0].right - snow.snapshot()[0].left, 200);
   buttons[0].isConnected = false;
   page.mutate(); page.flushLayout();
   assert.equal(snow.land(0, 300, 180, 3), false);
@@ -125,18 +125,19 @@ test('engine integration lands flakes on controls in the existing Canvas and cle
   assert.equal(page.listenerCount(), 0);
 });
 
-test('scrolling a connected button offscreen and back retains its accumulated snow', () => {
+test('scrolling a button offscreen detaches its snow and returns with an empty cap', () => {
   const { page, snow, ctx, buttons } = setup();
   for (let i = 0; i < 10; i++) { snow.land(0, 120, 180, 3); snow.draw(ctx, 0.1); }
   const original = page.paths().at(-1);
   buttons[0].rect.top = -200;
   page.emit('document:scroll'); page.flushLayout();
   ctx.clearRect(); snow.draw(ctx, 0);
-  assert.equal(page.paths().length, 0);
+  assert.deepEqual(page.paths().at(-1), original, 'detached snow stays at its last viewport position');
+  snow.draw(ctx, 3);
   buttons[0].rect.top = 120;
   page.emit('document:scroll'); page.flushLayout();
   ctx.clearRect(); snow.draw(ctx, 0);
-  assert.deepEqual(page.paths().at(-1), original);
+  assert.equal(page.paths().length, 0, 'returning control starts empty');
   snow.stop();
 });
 
@@ -199,7 +200,7 @@ test('player progress and time mutations do not rescan or hit-test button drifts
   page.mutate(player, [{ type: 'attributes', attributeName: 'style', target: player }]);
   page.flushLayout(); page.flushLayout(); ctx.clearRect(); snow.draw(ctx, 0);
   assert.equal(page.domReads().queries, reads.queries);
-  page.paths().at(-1).forEach(([x, y], i) => { assert.equal(x, drift[i][0]); assert.ok(Math.abs(y - drift[i][1] - 40) < 1e-8); });
+  page.paths().at(-1).forEach(([x, y], i) => { assert.equal(x, drift[i][0]); assert.ok(Math.abs(y - drift[i][1]) < 1e-8); });
   snow.stop(); assert.equal(page.listenerCount(), 0); assert.equal(page.pendingLayout(), 0);
 });
 
@@ -222,7 +223,7 @@ test('player structural changes and page overlays still invalidate button exposu
   snow.stop();
 });
 
-test('real layout shifts still move player button drifts when text or siblings change', () => {
+test('real layout shifts detach player button drifts when text or siblings change', () => {
   const control = button();
   const page = tab({ buttons: [control], layoutShifts: true });
   const snow = page.evaluate(`(() => { ${moduleCode}; return createButtonSnow(document.createElement('canvas')); })()`);
@@ -236,7 +237,7 @@ test('real layout shifts still move player button drifts when text or siblings c
   assert.equal(page.pendingLayout(), 1, 'layout checks must coalesce');
   page.flushLayout(); page.flushLayout(); page.drawingContext.clearRect(); snow.draw(page.drawingContext, 0);
   assert.equal(page.domReads().queries, reads);
-  page.paths().at(-1).forEach(([x, y], i) => { assert.equal(x, original[i][0]); assert.ok(Math.abs(y - original[i][1] - 20) < 1e-8); });
+  page.paths().at(-1).forEach(([x, y], i) => { assert.equal(x, original[i][0]); assert.ok(Math.abs(y - original[i][1]) < 1e-8); });
   snow.stop(); page.shiftLayout();
   assert.equal(page.pendingLayout(), 0); assert.equal(page.listenerCount(), 0);
 });
@@ -345,7 +346,7 @@ test('attributed layout shifts below a stationary header do not resample its but
 });
 
 
-test('continuous document and nested scrolling moves settled snow before deferred occlusion work, while fixed buttons stay anchored', () => {
+test('continuous document and nested scrolling detaches snow while fixed buttons stay anchored', () => {
   const controls = [button({left:100,top:350}), button({left:400,top:550}), button({left:700,top:80})];
   const scroller = {
     computed:{overflowX:'hidden',overflowY:'auto'}, parentElement:null,
@@ -378,7 +379,7 @@ test('continuous document and nested scrolling moves settled snow before deferre
     for(const [x,offset] of [[100,-documentOffset],[400,-documentOffset-innerOffset],[700,0]]) {
       current.get(x).forEach(([px,py],i)=>{
         assert.equal(px,initial.get(x)[i][0]);
-        assert.ok(Math.abs(py-initial.get(x)[i][1]-offset)<1e-8, 'every intermediate frame must track its own button');
+        assert.ok(Math.abs(py-initial.get(x)[i][1])<1e-8, 'detached caps retain their release coordinates between physics frames');
       });
     }
     assert.equal(hits,beforeHits,'native occlusion checks must never run on the positioning path');
@@ -387,6 +388,7 @@ test('continuous document and nested scrolling moves settled snow before deferre
   // Visibility/occlusion changes are handled independently without resetting depth history.
   page.flushLayout();
   assert.ok(hits>beforeHits,'deferred work still performs exact native occlusion checks');
+  snow.draw(ctx, 3);
   controls[0].visible=false;page.mutate(controls[0]);page.flushLayout();
   assert.ok(!byX(render()).has(100));
   const removed=controls[1];removed.isConnected=false;
@@ -413,7 +415,7 @@ test('Worker redraws only the button layer during continuous scrolling between c
     assert.equal(page.frames.size,1,'scroll must not schedule extra animation loops');
     const moved=page.buttonPaths();assert.equal(moved.length,original.length);
     moved.forEach((path,j)=>path.forEach(([x,y],i)=>{
-      assert.equal(x,original[j][i][0]);assert.ok(Math.abs(y-original[j][i][1]-offset)<1e-8);
+      assert.equal(x,original[j][i][0]);assert.ok(Math.abs(y-original[j][i][1])<1e-8);
     }));
   }
   assert.equal(page.buttonWork().renders,buttonRenders+20);
@@ -421,7 +423,7 @@ test('Worker redraws only the button layer during continuous scrolling between c
   page.window.innerWidth=500;page.emit('window:resize');
   assert.equal(page.backingBuffers()[1].width,1000);
   control.isConnected=false;page.mutate();page.flushLayout();
-  assert.equal(page.buttonPaths().length,0,'removal must clear the independent layer without a particle frame');
+  assert.ok(page.buttonPaths().length>0,'removal must not erase already detached snow');
   const paints=page.buttonWork().renders;
   page.document.hidden=true;page.emit('document:visibilitychange');
   page.update({buttonSnow:false});
@@ -429,4 +431,50 @@ test('Worker redraws only the button layer during continuous scrolling between c
   page.update({enabled:false});
   for(const canvas of page.backingBuffers()){assert.equal(canvas.width,0);assert.equal(canvas.height,0);}
   assert.equal(page.frames.size,0);assert.equal(page.pendingLayout(),0);
+});
+
+
+test('moving controls shed once, accelerate downwards and resume accumulation from zero after settling', () => {
+  const {page,snow,ctx,buttons} = setup([button({radius:'0px'}),button({left:500, radius:'0px'})]);
+  for (let i=0;i<80;i++) { snow.land(0,120,180,3); snow.land(0,120,580,3); snow.draw(ctx,0.1); }
+  const render = seconds => { ctx.clearRect(); snow.draw(ctx,seconds); return page.paths().map(p=>p.map(v=>Array.from(v))); };
+  const original=render(0), reads=page.domReads();
+  buttons[0].rect.top += 20; page.emit('document:scroll'); page.flushScroll();
+  const released=render(0);
+  assert.deepEqual(released,original,'no visual jump at release; fixed cap is unchanged');
+  assert.equal(snow.land(0,140,180,3),false,'moving control cannot catch flakes');
+  const falling=render(0.05);
+  assert.ok(falling[0][0][1]>original[0][0][1]);
+  assert.ok(falling[1].some(([,y])=>y<115),'stationary control retains its accumulated cap');
+  buttons[0].rect.top += 20; page.emit('document:scroll'); page.flushScroll();
+  assert.equal(render(0).length,2,'continued motion must not duplicate the falling cap');
+  render(0.1); assert.equal(snow.land(0,160,180,3),false);
+  render(0.1); assert.equal(snow.land(0,160,180,3),true,'quiet control starts a fresh accumulation');
+  const fresh=render(0.1); assert.equal(fresh.length,3);
+  assert.ok(fresh[1].some(([,y])=>y<159.5),'fresh snow grows at the new position');
+  render(4); assert.equal(render(0).length,2,'offscreen detached cap is retired');
+  const after=page.domReads(); for(let i=0;i<30;i++) render(0.016);
+  assert.deepEqual(page.domReads(),after,'falling snow performs no DOM work');
+  snow.stop();
+});
+
+
+test('rapid repeated shedding has a bounded budget without erasing airborne snow', () => {
+  const {page,snow,ctx,buttons} = setup([button({radius:'0px'})]);
+  page.window.innerHeight=1e9; page.emit('window:resize'); page.flushLayout();
+  for(let i=0;i<230;i++) {
+    snow.draw(ctx,0.2);
+    snow.land(0,200,180,3);
+    snow.draw(ctx,0.1);
+    buttons[0].rect.top = 120 + (i+1) % 2;
+    page.emit('document:scroll'); page.flushScroll();
+  }
+  ctx.clearRect(); snow.draw(ctx,0);
+  assert.equal(page.paths().length,200,'all budgeted caps remain visible until they leave the viewport');
+  snow.draw(ctx,0.2);
+  assert.equal(snow.land(0,200,180,3),false,'deposit budget prevents unbounded cap births');
+  snow.draw(ctx,10000);
+  ctx.clearRect(); snow.draw(ctx,0); assert.equal(page.paths().length,0);
+  assert.equal(snow.land(0,200,180,3),true,'released budget becomes available again');
+  snow.stop();
 });

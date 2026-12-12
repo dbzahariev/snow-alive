@@ -1,23 +1,45 @@
 import type { SurfaceSnapshot } from './worker-protocol';
-type Surface = Omit<SurfaceSnapshot, 'outside' | 'bounds' | 'masks'> & {outside:Path2D; bounds:Path2D; masks:Path2D[]; settled?:Path2D};
+type Surface = Omit<SurfaceSnapshot, 'outside' | 'bounds' | 'masks'> & {outside:Path2D; bounds:Path2D; masks:Path2D[]; settled?:Path2D; quiet?:number};
 const sampleCount = 33;
 const topOf = (s: SurfaceSnapshot['samples'][number]) => s.base - (s.exposed ? Math.min(s.depth, s.ceiling) : 0);
 export function createSurfaceRenderer(video = false) {
  let stopped = false;
  let surfaces: Surface[] = [];
+ // Detached caps share a strict global budget, independent of snowfall density.
+ const falling: { samples: SurfaceSnapshot['samples']; offset:number; speed:number; bottom:number }[] = [];
+ // At most 200 live button surfaces can carry snow. Stop new deposits at
+ // 200 airborne caps, leaving room for all already accumulated caps to detach.
+ const depositBudget = 200;
+ let viewportBottom = 0;
+ function detach(surface: Surface) {
+   const samples = surface.samples.map(s => ({...s, depth:s.exposed ? Math.min(s.depth,s.ceiling) : 0}));
+   if (samples.some(s => s.depth > 0.000001)) {
+     falling.push({samples, offset:0, speed:8, bottom: viewportBottom});
+   }
+   for (const sample of surface.samples) { sample.target = 0; sample.depth = 0; }
+   surface.settled = undefined;
+ }
  const history = new Map<number, SurfaceSnapshot['samples']>();
  let paths = new Map<string, Path2D>();
  let used = new Map<string, Path2D>();
  function path(commands: [string, unknown[]][]) { const key = JSON.stringify(commands); const cached = used.get(key) ?? paths.get(key); if(cached) {used.set(key,cached);return cached;} const p = new Path2D(); for (const [name, args] of commands) (p as any)[name](...args); used.set(key,p); return p; }
  return {
  update(next: SurfaceSnapshot[], reset = false) {
- if(reset) history.clear();
+ if(reset) { history.clear(); falling.length = 0; surfaces = []; }
+ viewportBottom = Number(next[0]?.outside.find(([name]) => name === 'rect')?.[1][3] ?? viewportBottom);
+ const previous = new Map(surfaces.map(s => [s.id,s]));
+ if (!video) for (const surface of surfaces) if (!next.some(s => s.id === surface.id)) {
+   detach(surface); history.delete(surface.id);
+ }
  used = new Map();
  surfaces = next.map(s => {
+ const prior = previous.get(s.id);
+ const moved = !video && prior && (prior.left !== s.left || prior.right !== s.right || prior.top !== s.top || prior.bottom !== s.bottom);
+ if (moved) detach(prior);
  const old = history.get(s.id);
  const samples = s.samples.map((v, i) => ({...v, target: old?.[i]?.target ?? 0, depth: old?.[i]?.depth ?? 0}));
  history.set(s.id, samples);
- return {...s, samples, outside:path(s.outside), bounds:path(s.bounds), masks:s.masks.map(path)};
+ return {...s, samples, quiet: moved ? 0.18 : prior?.quiet ?? 0, outside:path(s.outside), bounds:path(s.bounds), masks:s.masks.map(path)};
  });
  paths = used;
  },
@@ -26,12 +48,12 @@ export function createSurfaceRenderer(video = false) {
       for (const surface of surfaces) ctx.clip(surface.outside, 'evenodd');
     },
     land(previousBottom: number, bottom: number, x: number, radius: number): boolean {
-      if (stopped) return false;
+      if (stopped || (!video && falling.length >= depositBudget)) return false;
       let landing: Surface | undefined;
       let landingY = Infinity;
       for (const surface of surfaces) {
         if (surface.top - 6 > bottom) break;
-        if (x <= surface.left || x >= surface.right || previousBottom > surface.bottom) continue;
+        if ((!video && (surface.quiet ?? 0) > 0) || x <= surface.left || x >= surface.right || previousBottom > surface.bottom) continue;
         const position = (x - surface.left) / (surface.right - surface.left) * (sampleCount - 1);
         // A point just inside the right edge can round to the last sample.
         const left = Math.min(sampleCount - 2, Math.floor(position)), fraction = position - left;
@@ -53,7 +75,26 @@ export function createSurfaceRenderer(video = false) {
     draw(ctx: OffscreenCanvasRenderingContext2D, seconds: number): void {
       if (stopped) return;
       const blend = 1 - Math.exp(-seconds * 3);
+      for (let i = falling.length - 1; i >= 0; i--) {
+        const cap = falling[i];
+        cap.offset += cap.speed * seconds + 90 * seconds * seconds;
+        cap.speed += 180 * seconds;
+        if (cap.samples.every(s => s.base - s.depth + cap.offset > cap.bottom + 6)) { falling.splice(i,1); continue; }
+        // Draw in viewport space, free of the moving button's masks.
+        ctx.beginPath();
+        const samples = cap.samples;
+        ctx.moveTo(samples[0].x, samples[0].base - samples[0].depth + cap.offset);
+        for (let j = 1; j < samples.length; j++) {
+          const a = samples[j-1], b = samples[j];
+          ctx.quadraticCurveTo(a.x, a.base-a.depth+cap.offset, (a.x+b.x)/2, ((a.base-a.depth)+(b.base-b.depth))/2+cap.offset);
+        }
+        const last = samples[samples.length-1];
+        ctx.lineTo(last.x,last.base-last.depth+cap.offset);
+        for (let j=samples.length-1;j>=0;j--) ctx.lineTo(samples[j].x,samples[j].base+cap.offset);
+        ctx.closePath(); ctx.fill();
+      }
       for (const surface of surfaces) {
+        surface.quiet = Math.max(0, (surface.quiet ?? 0) - seconds);
         let visible = false, settled = true;
         for (const sample of surface.samples) {
           sample.depth += (sample.target - sample.depth) * blend;
@@ -84,6 +125,6 @@ export function createSurfaceRenderer(video = false) {
         ctx.restore();
       }
     },
- stop() { stopped = true; surfaces = []; history.clear(); paths.clear(); used.clear(); }
+ stop() { stopped = true; surfaces = []; falling.length = 0; history.clear(); paths.clear(); used.clear(); }
  };
 }
