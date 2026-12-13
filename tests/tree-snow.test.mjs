@@ -45,3 +45,19 @@ test('rounded branch piles and tip caps use a fixed raster cache and regrow afte
  assert.deepEqual(page.inspect().treeState.trees.map(t=>[t.snow,t.tipSnow]),amounts);
  page.update({enabled:false});
 });
+
+
+test('ordinary gust releases only part of both snow covers into the bounded existing falling-clump pool',()=>{
+ const trees=factory();trees.enable(true);trees.layout(1000,800,0.5,()=>10);
+ for(const t of trees.inspect().trees)for(let i=0;i<200;i++){
+  trees.land(t.y-t.size*0.6,t.y-t.size*0.55,t.x+t.size*0.16,3,10);
+  trees.land(t.y-t.size*1.2,t.y-t.size*0.95,t.x,3,10);
+ }
+ const before=trees.inspect();trees.shed(0.35,-0.7);const after=trees.inspect();
+ for(let i=0;i<before.trees.length;i++){
+  assert.ok(Math.abs(after.trees[i].snow-before.trees[i].snow*0.65)<1e-9);
+  assert.ok(Math.abs(after.trees[i].tipSnow-before.trees[i].tipSnow*0.65)<1e-9);
+ }
+ assert.ok(after.powder>0 && after.powder<=96);
+ for(let i=0;i<100;i++)trees.shed(0.35,-0.7);assert.equal(trees.inspect().powder,after.powder,'repeated requests cannot flood the pool');
+});

@@ -14,6 +14,7 @@ const winterScenery = document.querySelector<HTMLInputElement>('#winter-scenery'
 const accumulationSpeed = document.querySelector<HTMLInputElement>('#accumulation-speed')!;
 const accumulationValue = document.querySelector<HTMLOutputElement>('#accumulation-value')!;
 const interactiveTrees = document.querySelector<HTMLInputElement>('#interactive-trees')!;
+const dynamicWeather = document.querySelector<HTMLInputElement>('#dynamic-weather')!;
 const autoBlizzard = document.querySelector<HTMLInputElement>('#auto-blizzard')!;
 const blizzardButton = document.querySelector<HTMLButtonElement>('#blizzard')!;
 const blizzardInfo=document.querySelector<HTMLDivElement>('#blizzard-info')!;
@@ -25,7 +26,7 @@ let blizzardRevision=0;
 let tabId: number;
 let revision = 0;
 let confirmedRevision = 0;
-let confirmed: SnowState = { blizzardActive:false, autoBlizzard:false, accumulationSpeed: 1, enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false };
+let confirmed: SnowState = { blizzardActive:false, autoBlizzard:false, dynamicWeather:false, accumulationSpeed: 1, enabled: false, count: 20, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false };
 
 function renderBlizzard(state: SnowState): void {
   const stage=state.blizzardStatus;
@@ -44,6 +45,7 @@ function render(state: SnowState): void {
   renderBlizzard(state);
   accumulationSpeed.value = String(state.accumulationSpeed);
   accumulationValue.value = `${state.accumulationSpeed.toFixed(1)}×`;
+  dynamicWeather.checked = state.dynamicWeather;
   autoBlizzard.checked = state.autoBlizzard;
 
   enabled.checked = state.enabled;
@@ -72,7 +74,7 @@ async function update(): Promise<void> {
   try {
     const state = await request({ type: 'snowtab:update', tabId,
       accumulationSpeed: accumulationSpeed.valueAsNumber, enabled: enabled.checked, count: count.valueAsNumber,
-      autoBlizzard:autoBlizzard.checked, interactiveTrees: interactiveTrees.checked, winterScenery: winterScenery.checked, realisticSnow: realisticSnow.checked, buttonSnow: buttonSnow.checked, videoProtection: !videoSnow.checked, fullscreenSnow: fullscreenSnow.checked });
+      dynamicWeather:dynamicWeather.checked, autoBlizzard:autoBlizzard.checked, interactiveTrees: interactiveTrees.checked, winterScenery: winterScenery.checked, realisticSnow: realisticSnow.checked, buttonSnow: buttonSnow.checked, videoProtection: !videoSnow.checked, fullscreenSnow: fullscreenSnow.checked });
     if (current > confirmedRevision) {
       confirmed = state;
       confirmedRevision = current;
@@ -86,6 +88,7 @@ async function update(): Promise<void> {
   }
 }
 
+dynamicWeather.addEventListener('change', () => {void update();});
 autoBlizzard.addEventListener('change', () => {void update();});
 blizzardButton.addEventListener('click', async()=>{
   if(blizzardButton.disabled || blizzardPending || confirmed.blizzardActive)return;
@@ -119,6 +122,7 @@ void (async () => {
     render(confirmed);
     enabled.disabled = false;
     autoBlizzard.disabled = false;
+    dynamicWeather.disabled = false;
     interactiveTrees.disabled = false;
     accumulationSpeed.disabled = false;
     winterScenery.disabled = false;

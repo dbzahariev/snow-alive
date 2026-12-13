@@ -7,6 +7,7 @@ export interface SnowOptions {
   winterScenery: boolean;
   interactiveTrees: boolean;
   autoBlizzard: boolean;
+  dynamicWeather: boolean;
 }
 
 export interface BlizzardStatus { stage:number; remaining:number; duration:number; progress:number }
@@ -27,6 +28,7 @@ export interface SnowUpdate {
   winterScenery?: boolean;
   interactiveTrees?: boolean;
   autoBlizzard?: boolean;
+  dynamicWeather?: boolean;
   triggerBlizzard?: boolean;
   enabled?: boolean;
   count?: number;

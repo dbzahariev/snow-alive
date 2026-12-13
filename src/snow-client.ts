@@ -8,7 +8,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  let ready = false, stopped = false;
  let controlPort: MessagePort | undefined;
  let blizzardStatus:BlizzardStatus|undefined;
- let blizzardActive=false, autoBlizzard=options.autoBlizzard;
+ let blizzardActive=false, autoBlizzard=options.autoBlizzard, dynamicWeather=options.dynamicWeather;
  function setBlizzard(active:boolean,status?:BlizzardStatus){if(active!==blizzardActive || status){blizzardActive=active;blizzardStatus=status;onBlizzardChange();}}
  let interactiveTrees = options.interactiveTrees;
  let treeHits: {id:number; x:number; y:number; size:number}[] = [];
@@ -85,7 +85,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  function receive(event:MessageEvent) {
  if (event.source !== canvas.contentWindow || event.origin !== origin || event.data?.snowtab !== token) return;
  if (event.data.type === 'ready' && !ready) {
- ready = true; send({type:'init',...viewport(),count,accumulationSpeed,realisticSnow,winterScenery,interactiveTrees,autoBlizzard,visible:!document.hidden && !fullscreenPaused});
+ ready = true; send({type:'init',...viewport(),count,accumulationSpeed,realisticSnow,winterScenery,interactiveTrees,autoBlizzard,dynamicWeather,visible:!document.hidden && !fullscreenPaused});
  // Bootstrap once through the extension document; subsequent commands bypass its event queue.
  const channel = new MessageChannel();
  canvas.contentWindow?.postMessage({snowtab:token,command:{type:'connect',port:channel.port2}}, origin, [channel.port2]);
@@ -116,6 +116,7 @@ export function startSnow(canvas: HTMLIFrameElement, count:number, options:SnowO
  triggerBlizzard(){if(!ready||stopped||blizzardActive)return;setBlizzard(true);send({type:'blizzard'});}, getTargetParticleCount:()=>count,
  setParticleCount(value) { count=value; send({type:'count',count}); },
  setOptions(next) {
+ if(dynamicWeather!==next.dynamicWeather){dynamicWeather=next.dynamicWeather;send({type:'weather',enabled:dynamicWeather});}
  if(autoBlizzard!==next.autoBlizzard){autoBlizzard=next.autoBlizzard;send({type:'auto-blizzard',enabled:autoBlizzard});}
  if(interactiveTrees !== next.interactiveTrees) { interactiveTrees=next.interactiveTrees; treeHits=[]; send({type:'trees',enabled:interactiveTrees}); }
  if(accumulationSpeed !== next.accumulationSpeed) { accumulationSpeed=next.accumulationSpeed; send({type:'accumulation',speed:accumulationSpeed}); }

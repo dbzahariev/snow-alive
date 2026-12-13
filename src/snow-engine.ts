@@ -10,6 +10,7 @@
   swayOffset: number;
 }
 
+import { createWeather } from './weather';
 import { createBlizzard } from './blizzard';
 import { createTrees } from './trees';
 import { createSurfaceRenderer } from './surface-renderer';
@@ -112,6 +113,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     buttonCtx.restore();
     buttonLayerFrames++;
   }
+  const weather=createWeather();weather.enable(initial.dynamicWeather);
   const blizzard=createBlizzard();
   let autoBlizzard=initial.autoBlizzard, autoCheck=0, statusElapsed=0, lastPhase=-1;
   function publishBlizzard(){statusElapsed=0;controlPort?.postMessage({type:'blizzard-state',active:blizzard.active(),status:blizzard.status()});}
@@ -355,6 +357,9 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       if(visuallySaturated())startBlizzard();
     }
     const storm=blizzard.step(seconds);
+    if(storm.ended)weather.reset();
+    const breeze=storm.active?{wind:0,fallScale:1,shed:false}:weather.step(storm.ended?0:seconds);
+    if(breeze.shed)trees.shed(0.35,breeze.wind);
     if(storm.shed)trees.shed();
     if(storm.erosion>0){
       for(let i=0;i<snow.length;i++){
@@ -392,13 +397,13 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       const previousBottom = flake.y + flake.radius;
       // Difference of offsets gives smooth sway without frame-rate-dependent drift.
       const swayOffset = Math.sin(elapsed * flake.swayFrequency + flake.swayPhase);
-      flake.x += storm.strength*400*seconds + windDrift + flake.swayAmplitude * (swayOffset - flake.swayOffset);
+      flake.x += (storm.strength*400+breeze.wind*240)*seconds + windDrift + flake.swayAmplitude * (swayOffset - flake.swayOffset);
       flake.swayOffset = swayOffset;
       const span = width + 2 * flake.radius;
       if (flake.x < -flake.radius || flake.x > width + flake.radius) {
         flake.x = ((flake.x + flake.radius) % span + span) % span - flake.radius;
       }
-      flake.y += flake.speed * seconds * storm.fallScale;
+      flake.y += flake.speed * seconds * storm.fallScale * breeze.fallScale;
       const onVideo = video?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, depositRate) ?? false;
       const onButton = !onVideo && (buttons?.land(previousBottom, flake.y + flake.radius, flake.x, flake.radius, depositRate) ?? false);
       const onTree=!onVideo && !onButton && trees.land(previousBottom,flake.y+flake.radius,flake.x,flake.radius,depositRate);
@@ -433,7 +438,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     video?.draw(ctx, seconds);
     drawCover(seconds);
     trees.layout(width,height,trailCenter,surfaceDepth);
-    trees.draw(ctx,seconds,height,surfaceDepth,(x,radius)=>deposit(Math.max(0,Math.min(width,x)),radius,1),storm.strength);
+    trees.draw(ctx,seconds,height,surfaceDepth,(x,radius)=>deposit(Math.max(0,Math.min(width,x)),radius,1),storm.active?storm.strength:breeze.wind);
     blizzard.draw(ctx,seconds,width,storm.strength);
     trees.hits(data=>controlPort?.postMessage({type:'tree-hits',trees:data}));
     ctx.restore();
@@ -449,7 +454,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   resize();
   updateVisibility(initial.visible);
   return {
-    inspect: () => ({renderedFrames, buttonLayerFrames, buttonContext:buttonCtx.constructor.name, particles:flakes.length, targetCount, elapsed, treeState:trees.inspect(), blizzard:blizzard.inspect(), floor:snow.map(s=>({depth:s.depth,target:s.target,ceiling:s.ceiling})),
+    inspect: () => ({renderedFrames, buttonLayerFrames, buttonContext:buttonCtx.constructor.name, particles:flakes.length, targetCount, elapsed, treeState:trees.inspect(), weather:weather.inspect(), blizzard:blizzard.inspect(), floor:snow.map(s=>({depth:s.depth,target:s.target,ceiling:s.ceiling})),
       thread: self.constructor.name, context:ctx.constructor.name, width:canvas.width, height:canvas.height,
       running:frameId !== undefined}),
     setParticleCount,
@@ -460,6 +465,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       if (command.type === 'mode') realisticSnow = command.realisticSnow;
       if (command.type === 'accumulation') accumulationSpeed = normalizeAccumulation(command.speed);
       if (command.type === 'blizzard')startBlizzard();
+      if (command.type === 'weather')weather.enable(command.enabled);
       if (command.type === 'auto-blizzard')autoBlizzard=command.enabled;
       if (command.type === 'trees') trees.enable(command.enabled);
       if (command.type === 'shake-tree') trees.shake(command.id);
