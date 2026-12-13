@@ -10,6 +10,7 @@
   swayOffset: number;
 }
 
+import { createSnowDust } from './snow-dust';
 import { createWeather } from './weather';
 import { createBlizzard } from './blizzard';
 import { createTrees } from './trees';
@@ -84,7 +85,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     const maturity=(snow[left].depth/snow[left].ceiling+snow[right].depth/snow[right].ceiling)/2;
     return {center,half,rise:40*maturity};
   }
-  function protectRoad(){
+  function protectRoad(target=buttonCtx){
     if(!winterScenery)return;
     const {center,half,rise}=roadGeometry();if(rise<=0.05)return;
     const key=`${width},${height},${rise}`;
@@ -95,7 +96,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       roadMask.moveTo(x(116),y(0));roadMask.quadraticCurveTo(x(101),y(57),x(51),y(128));
       roadMask.lineTo(x(205),y(128));roadMask.quadraticCurveTo(x(155),y(57),x(140),y(0));roadMask.closePath();
     }
-    buttonCtx.clip(roadMask!,'evenodd');
+    target.clip(roadMask!,'evenodd');
   }
 
   let volumePaint: CanvasGradient | undefined;
@@ -135,6 +136,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     buttonCtx.restore();
     buttonLayerFrames++;
   }
+  const snowDust=createSnowDust();snowDust.enable(initial.snowDust);
   const weather=createWeather();weather.enable(initial.dynamicWeather);
   const blizzard=createBlizzard();
   let autoBlizzard=initial.autoBlizzard, autoCheck=0, statusElapsed=0, lastPhase=-1;
@@ -459,6 +461,11 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     trees.layout(width,height,trailCenter,surfaceDepth);
     trees.draw(ctx,seconds,height,surfaceDepth,(x,radius)=>deposit(Math.max(0,Math.min(width,x)),radius,1),storm.active?storm.strength:breeze.wind);
     blizzard.draw(ctx,seconds,width,storm.strength);
+    if(snowDust.active()){
+      ctx.save();protectRoad(ctx);
+      snowDust.draw(ctx,seconds,width,height,storm.active?storm.strength:breeze.wind,surfaceDepth,storm.active || weather.windy());
+      ctx.restore();
+    }
     trees.hits(data=>controlPort?.postMessage({type:'tree-hits',trees:data}));
     ctx.restore();
     frameId = requestAnimationFrame(animate);
@@ -473,7 +480,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   resize();
   updateVisibility(initial.visible);
   return {
-    inspect: () => ({renderedFrames, buttonLayerFrames, buttonContext:buttonCtx.constructor.name, particles:flakes.length, targetCount, elapsed, treeState:trees.inspect(), weather:weather.inspect(), blizzard:blizzard.inspect(), floor:snow.map(s=>({depth:s.depth,target:s.target,ceiling:s.ceiling})),
+    inspect: () => ({renderedFrames, buttonLayerFrames, buttonContext:buttonCtx.constructor.name, particles:flakes.length, targetCount, elapsed, treeState:trees.inspect(), snowDust:snowDust.inspect(), weather:weather.inspect(), blizzard:blizzard.inspect(), floor:snow.map(s=>({depth:s.depth,target:s.target,ceiling:s.ceiling})),
       thread: self.constructor.name, context:ctx.constructor.name, width:canvas.width, height:canvas.height,
       running:frameId !== undefined}),
     setParticleCount,
@@ -484,6 +491,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       if (command.type === 'mode') realisticSnow = command.realisticSnow;
       if (command.type === 'accumulation') accumulationSpeed = normalizeAccumulation(command.speed);
       if (command.type === 'blizzard')startBlizzard();
+      if (command.type === 'dust')snowDust.enable(command.enabled);
       if (command.type === 'weather')weather.enable(command.enabled);
       if (command.type === 'auto-blizzard')autoBlizzard=command.enabled;
       if (command.type === 'trees') trees.enable(command.enabled);
@@ -501,7 +509,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       frameId = undefined;
       previousTime = undefined;
       spawnElapsed = 0;
-      blizzard.stop();trees.stop(); buttons?.stop(); video?.stop();
+      snowDust.stop();blizzard.stop();trees.stop(); buttons?.stop(); video?.stop();
       flakes.length = 0;
       snow.length = 0;
       settledCover = undefined;

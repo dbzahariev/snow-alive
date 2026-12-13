@@ -16,10 +16,11 @@ function validSpeed(value: unknown): value is number {
 
 async function handle(request: SnowRequest): Promise<SnowResponse> {
   try {
-    const saved = await chrome.storage.local.get({ particleCount: 20, accumulationSpeed: 1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false, autoBlizzard: false, dynamicWeather: false });
+    const saved = await chrome.storage.local.get({ particleCount: 20, accumulationSpeed: 1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false, autoBlizzard: false, dynamicWeather: false, snowDust: false });
     const preferred = validCount(saved.particleCount) ? saved.particleCount : 20;
     const options = { accumulationSpeed: validSpeed(saved.accumulationSpeed) ? saved.accumulationSpeed : 1, buttonSnow: typeof saved.buttonSnow === 'boolean' ? saved.buttonSnow : true,
       videoProtection: typeof saved.videoProtection === 'boolean' ? saved.videoProtection : true,
+      snowDust: typeof saved.snowDust === 'boolean' ? saved.snowDust : false,
       dynamicWeather: typeof saved.dynamicWeather === 'boolean' ? saved.dynamicWeather : false,
       autoBlizzard: typeof saved.autoBlizzard === 'boolean' ? saved.autoBlizzard : false,
       interactiveTrees: typeof saved.interactiveTrees === 'boolean' ? saved.interactiveTrees : false,
@@ -35,6 +36,7 @@ async function handle(request: SnowRequest): Promise<SnowResponse> {
       if (request.accumulationSpeed !== undefined) options.accumulationSpeed = request.accumulationSpeed;
       if (request.buttonSnow !== undefined) options.buttonSnow = request.buttonSnow;
       if (request.videoProtection !== undefined) options.videoProtection = request.videoProtection;
+      if (request.snowDust !== undefined) options.snowDust = request.snowDust;
       if (request.dynamicWeather !== undefined) options.dynamicWeather = request.dynamicWeather;
       if (request.autoBlizzard !== undefined) options.autoBlizzard = request.autoBlizzard;
       if (request.interactiveTrees !== undefined) options.interactiveTrees = request.interactiveTrees;
@@ -78,6 +80,7 @@ chrome.runtime.onMessage.addListener((request: SnowRequest, sender, sendResponse
       (request.buttonSnow !== undefined && typeof request.buttonSnow !== 'boolean') ||
       (request.videoProtection !== undefined && typeof request.videoProtection !== 'boolean') ||
       (request.fullscreenSnow !== undefined && typeof request.fullscreenSnow !== 'boolean') ||
+      (request.snowDust !== undefined && typeof request.snowDust !== 'boolean') ||
       (request.dynamicWeather !== undefined && typeof request.dynamicWeather !== 'boolean') ||
       (request.autoBlizzard !== undefined && typeof request.autoBlizzard !== 'boolean') ||
       (request.triggerBlizzard !== undefined && typeof request.triggerBlizzard !== 'boolean') ||

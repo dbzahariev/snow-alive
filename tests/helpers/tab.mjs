@@ -50,7 +50,7 @@ export function tab({ hidden = false, contextAvailable = true, seed = 42, button
     constructor(width,height) {
       this.width=width;this.height=height;this.commands=[];textures.push(this);
       this.paint={};
-      for(const name of ['setTransform','fill','save','restore','beginPath','moveTo','lineTo','quadraticCurveTo','closePath','clip','fillRect','stroke'])
+      for(const name of ['setTransform','fill','save','restore','beginPath','moveTo','lineTo','quadraticCurveTo','closePath','clip','fillRect','stroke','arc'])
         this.paint[name]=(...args)=>this.commands.push([name,...args]);
       for(const name of ['createLinearGradient','createRadialGradient']) this.paint[name]=(...args)=>{
         const stops=[];this.commands.push([name,...args,stops]);return {addColorStop(...stop){stops.push(stop);}};

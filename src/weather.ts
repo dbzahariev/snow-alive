@@ -34,6 +34,7 @@ export function createWeather(random?:()=>number) {
       if(release)shed=true;
       return {wind,fallScale:1-Math.min(0.35,Math.abs(wind)*0.45),shed:release};
     },
+    windy:()=>enabled && stage!==0,
     inspect:()=>({enabled,stage,time,duration:duration/(stage===2?1:frequency),phaseTime,wind,target,cycles})
   };
 }

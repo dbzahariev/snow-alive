@@ -8,11 +8,11 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
   let engine: SnowEngine | undefined;
   let canvas: HTMLIFrameElement | undefined;
   let count = 20;
-  const options: SnowOptions = { accumulationSpeed: 1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false, autoBlizzard: false, dynamicWeather: false };
+  const options: SnowOptions = { accumulationSpeed: 1, buttonSnow: true, videoProtection: true, fullscreenSnow: false, realisticSnow: false, winterScenery: false, interactiveTrees: false, autoBlizzard: false, dynamicWeather: false, snowDust: false };
 
   function settingsChanged(changes: Record<string, chrome.storage.StorageChange>, area: string): void {
     if (area !== 'local') return;
-    for (const key of ['buttonSnow', 'videoProtection', 'fullscreenSnow', 'realisticSnow', 'winterScenery', 'interactiveTrees', 'autoBlizzard', 'dynamicWeather'] as const) {
+    for (const key of ['buttonSnow', 'videoProtection', 'fullscreenSnow', 'realisticSnow', 'winterScenery', 'interactiveTrees', 'autoBlizzard', 'dynamicWeather', 'snowDust'] as const) {
       if (typeof changes[key]?.newValue === 'boolean') options[key] = changes[key].newValue;
     }
     if (typeof changes.accumulationSpeed?.newValue === 'number') options.accumulationSpeed = Math.max(0,Math.min(10,Math.round(changes.accumulationSpeed.newValue*10)/10));
@@ -38,6 +38,7 @@ import type { SnowController, SnowState, SnowOptions } from './contracts';
       if (typeof update.accumulationSpeed === 'number' && Number.isFinite(update.accumulationSpeed)) options.accumulationSpeed = Math.max(0,Math.min(10,Math.round(update.accumulationSpeed*10)/10));
       if (typeof update.buttonSnow === 'boolean') options.buttonSnow = update.buttonSnow;
       if (typeof update.videoProtection === 'boolean') options.videoProtection = update.videoProtection;
+      if (typeof update.snowDust === 'boolean') options.snowDust = update.snowDust;
       if (typeof update.dynamicWeather === 'boolean') options.dynamicWeather = update.dynamicWeather;
       if (typeof update.autoBlizzard === 'boolean') options.autoBlizzard = update.autoBlizzard;
       if (typeof update.interactiveTrees === 'boolean') options.interactiveTrees = update.interactiveTrees;
