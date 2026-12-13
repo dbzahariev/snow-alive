@@ -63,3 +63,23 @@ test('road grows continuously from zero, remains visible at saturation, and erod
  assert.ok(eroded,'road follows the existing storm erosion');assert.equal(page.inspect().blizzard.active,false);
  assert.equal(page.images().length,0,'fully cleared ground has no floating road');page.update({enabled:false});
 });
+
+
+test('button snow uses the road perspective exclusion without clearing accumulation or touching other effects',()=>{
+ const page=tab();page.click();page.update({winterScenery:true,accumulationSpeed:3});
+ for(let i=0;i<=500;i++)page.tick(i*100);
+ const road=page.images().at(-1);const [texture,x,y,span,rise]=road;
+ const mask=page.buttonClips().find(c=>c.rule==='evenodd' && c.path.rectangle?.[2]===1000);
+ assert.ok(mask,'road mask is applied to the separate button layer');
+ assert.ok(mask.path.points.some(([px,py])=>Math.abs(px-(x+span*116/256))<1e-8 && Math.abs(py-y)<1e-8));
+ assert.ok(mask.path.points.some(([px,py])=>Math.abs(px-(x+span*51/256))<1e-8 && Math.abs(py-(y+rise))<1e-8));
+ const floor=page.inspect().floor.map(s=>s.target),reads=page.domReads();
+ page.emit('document:scroll');page.flushLayout();
+ assert.equal(page.buttonClips().find(c=>c.path===mask.path)?.path,mask.path,'geometry-only repaint reuses the mask');
+ assert.deepEqual(page.inspect().floor.map(s=>s.target),floor);
+ assert.deepEqual(page.domReads(),reads);
+ assert.equal(texture.commands.filter(c=>c[0]==='clip').length,1,'asphalt and grain share a sharp vector contour');
+ assert.ok(!texture.commands.some(c=>c[0]==='createLinearGradient' && c.slice(1,5).join(',')==='0,0,0,128'),'no distant-tip blur mask');
+ page.update({winterScenery:false});page.tick(50100);assert.equal(page.buttonClips().length,0,'OFF restores unmasked button rendering');
+ page.update({enabled:false});
+});

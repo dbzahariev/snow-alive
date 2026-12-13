@@ -55,11 +55,16 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       row.addColorStop(1,'rgba(239,247,252,0)');
       paint.fillStyle=row;paint.fillRect(left,y,half*2,1);
     }
+    // A filled vector contour gives the asphalt/bank boundary normal Canvas AA,
+    // without blurring the rounded snow volume on the outside of either bank.
     let seed=731;
     const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     paint.save();paint.beginPath();paint.moveTo(116,0);
     paint.quadraticCurveTo(101,57,51,128);paint.lineTo(205,128);
     paint.quadraticCurveTo(155,57,140,0);paint.closePath();paint.clip();
+    const asphalt=paint.createLinearGradient(0,0,256,0);
+    asphalt.addColorStop(0,'#667b89');asphalt.addColorStop(0.5,'#5e7280');asphalt.addColorStop(1,'#6b7e8a');
+    paint.fillStyle=asphalt;paint.fillRect(0,0,256,128);
     // Fine, irregular residual snow and aggregate; no markings or tyre tracks.
     for(let i=0;i<240;i++) {
       const x=random()*256,y=random()*128,r=0.4+random()*3;
@@ -68,11 +73,31 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       grain.addColorStop(1,'rgba(215,230,242,0)');
       paint.fillStyle=grain;paint.fillRect(x-r,y-r,r*2,r*2);
     }
-    paint.restore();paint.globalCompositeOperation='destination-in';
-    const fade=paint.createLinearGradient(0,0,0,128);
-    fade.addColorStop(0,'rgba(255,255,255,0)');fade.addColorStop(0.18,'#fff');fade.addColorStop(1,'#fff');
-    paint.fillStyle=fade;paint.fillRect(0,0,256,128);return texture;
+    paint.restore();return texture;
   }
+  let roadMask:Path2D|undefined,roadMaskKey='';
+  function roadGeometry(){
+    const center=trailCenter*width,half=trailHalfWidth*width;
+    const left=Math.max(0,Math.round((trailCenter-trailHalfWidth)*128));
+    const right=Math.min(128,Math.round((trailCenter+trailHalfWidth)*128));
+    // Preserve the approved v0.7.2 rise exactly, including its initial growth.
+    const maturity=(snow[left].depth/snow[left].ceiling+snow[right].depth/snow[right].ceiling)/2;
+    return {center,half,rise:40*maturity};
+  }
+  function protectRoad(){
+    if(!winterScenery)return;
+    const {center,half,rise}=roadGeometry();if(rise<=0.05)return;
+    const key=`${width},${height},${rise}`;
+    if(key!==roadMaskKey){
+      roadMaskKey=key;roadMask=new Path2D();roadMask.rect(0,0,width,height);
+      // Same perspective contour as the cached asphalt, in CSS coordinates.
+      const x=(u:number)=>center-half+u*half/128,y=(v:number)=>height-rise+v*rise/128;
+      roadMask.moveTo(x(116),y(0));roadMask.quadraticCurveTo(x(101),y(57),x(51),y(128));
+      roadMask.lineTo(x(205),y(128));roadMask.quadraticCurveTo(x(155),y(57),x(140),y(0));roadMask.closePath();
+    }
+    buttonCtx.clip(roadMask!,'evenodd');
+  }
+
   let volumePaint: CanvasGradient | undefined;
   let crystals: Path2D[] | undefined;
   function crystalShapes(): Path2D[] {
@@ -104,6 +129,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     buttonCtx.clearRect(0, 0, width, height);
     buttonCtx.save();
     video.protect(buttonCtx);
+    protectRoad();
     buttonCtx.fillStyle = '#fff';
     buttons.draw(buttonCtx, seconds);
     buttonCtx.restore();
@@ -265,13 +291,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
 
     }
     ctx.fillStyle=volumePaint; if(path) ctx.fill(path); else ctx.fill();
-    const center=trailCenter*width, half=trailHalfWidth*width;
-    const left=Math.max(0,Math.round((trailCenter-trailHalfWidth)*128));
-    const right=Math.min(128,Math.round((trailCenter+trailHalfWidth)*128));
-    // A mature road is 40 CSS px tall even beside a low drift. Scale from zero
-    // with local accumulation, so activation and blizzard erosion never pop it in.
-    const maturity=(snow[left].depth/snow[left].ceiling+snow[right].depth/snow[right].ceiling)/2;
-    const rise=40*maturity;
+    const {center,half,rise}=roadGeometry();
     if (rise>0.05) {
       trailTexture ??= winterRoadTexture();
       ctx.drawImage(trailTexture,center-half,height-rise,half*2,rise);
@@ -433,9 +453,9 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
       spawnElapsed = 0;
     }
     ctx.globalAlpha = 1;
-    drawButtons(seconds);
     video?.draw(ctx, seconds);
     drawCover(seconds);
+    drawButtons(seconds);
     trees.layout(width,height,trailCenter,surfaceDepth);
     trees.draw(ctx,seconds,height,surfaceDepth,(x,radius)=>deposit(Math.max(0,Math.min(width,x)),radius,1),storm.active?storm.strength:breeze.wind);
     blizzard.draw(ctx,seconds,width,storm.strength);
