@@ -38,44 +38,40 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
   let winterScenery = initial.winterScenery;
   let winterCover: Path2D | undefined;
   let trailTexture: OffscreenCanvas | undefined;
-  function packedSnowTexture(): OffscreenCanvas {
-    const texture=new OffscreenCanvas(256,128);
-    const paint=texture.getContext('2d')!;
-    // Fixed seed isolates texture variation from particle and session randomness.
+  function winterRoadTexture(): OffscreenCanvas {
+    const texture=new OffscreenCanvas(256,128),paint=texture.getContext('2d')!;
+    // Rasterize the perspective, asphalt and rounded banks once per session.
+    // Transparent outer shoulders blend into the existing asymmetric drifts.
+    for(let y=0;y<128;y++) {
+      const t=y/127,half=22+94*Math.pow(t,1.35),left=128-half;
+      const row=paint.createLinearGradient(left,0,128+half,0);
+      row.addColorStop(0,'rgba(239,247,252,0)');
+      row.addColorStop(0.06,'rgba(239,247,252,0.5)');
+      row.addColorStop(0.13,'#f4f9fc');row.addColorStop(0.19,'#d7e5ee');
+      row.addColorStop(0.27,'#91a7b5');row.addColorStop(0.35,'#667b89');
+      row.addColorStop(0.5,'#5e7280');row.addColorStop(0.65,'#6b7e8a');
+      row.addColorStop(0.73,'#96acb9');row.addColorStop(0.81,'#dce9f0');
+      row.addColorStop(0.87,'#f6fafc');row.addColorStop(0.94,'rgba(239,247,252,0.5)');
+      row.addColorStop(1,'rgba(239,247,252,0)');
+      paint.fillStyle=row;paint.fillRect(left,y,half*2,1);
+    }
     let seed=731;
     const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-    paint.save();
-    paint.beginPath();paint.moveTo(106,0);
-    paint.quadraticCurveTo(128,-3,150,0);
-    paint.quadraticCurveTo(173,57,244,128);
-    paint.lineTo(12,128);paint.quadraticCurveTo(81,57,106,0);paint.closePath();paint.clip();
-    const base=paint.createLinearGradient(0,0,256,0);
-    base.addColorStop(0,'#f5faff');base.addColorStop(0.23,'#9bb2c5');
-    base.addColorStop(0.5,'#d8e5ee');base.addColorStop(0.77,'#9bb2c5');base.addColorStop(1,'#f5faff');
-    paint.fillStyle=base;paint.fillRect(0,0,256,128);
-    // Soft, irregular packed grains rather than footprints or sharp speckles.
-    for(let i=0;i<180;i++) {
-      const x=random()*256,y=random()*128,r=2+random()*9;
+    paint.save();paint.beginPath();paint.moveTo(116,0);
+    paint.quadraticCurveTo(101,57,51,128);paint.lineTo(205,128);
+    paint.quadraticCurveTo(155,57,140,0);paint.closePath();paint.clip();
+    // Fine, irregular residual snow and aggregate; no markings or tyre tracks.
+    for(let i=0;i<240;i++) {
+      const x=random()*256,y=random()*128,r=0.4+random()*3;
       const grain=paint.createRadialGradient(x,y,0,x,y,r);
-      grain.addColorStop(0,i%3 ? 'rgba(255,255,255,0.22)' : 'rgba(89,121,147,0.12)');
+      grain.addColorStop(0,i%4?'rgba(234,243,249,0.24)':'rgba(34,53,66,0.16)');
       grain.addColorStop(1,'rgba(215,230,242,0)');
       paint.fillStyle=grain;paint.fillRect(x-r,y-r,r*2,r*2);
     }
-    // Rounded white banks cast diffuse inward shadows onto the packed floor.
-    paint.lineWidth=12;paint.lineCap='round';paint.strokeStyle='#f3f9ff';
-    paint.shadowColor='rgba(64,94,123,0.38)';paint.shadowBlur=10;paint.shadowOffsetY=3;
-    for(const side of [-1,1]) {
-      paint.shadowOffsetX=-side*5;
-      paint.beginPath();paint.moveTo(128+side*22,-4);
-      paint.quadraticCurveTo(128+side*45,57,128+side*116,132);paint.stroke();
-    }
-    paint.restore();
-    // Dissolve the distant tip and outside edges into the existing drifts.
-    paint.globalCompositeOperation='destination-in';
+    paint.restore();paint.globalCompositeOperation='destination-in';
     const fade=paint.createLinearGradient(0,0,0,128);
-    fade.addColorStop(0,'rgba(255,255,255,0)');fade.addColorStop(0.25,'#fff');fade.addColorStop(1,'#fff');
-    paint.fillStyle=fade;paint.fillRect(0,0,256,128);
-    return texture;
+    fade.addColorStop(0,'rgba(255,255,255,0)');fade.addColorStop(0.18,'#fff');fade.addColorStop(1,'#fff');
+    paint.fillStyle=fade;paint.fillRect(0,0,256,128);return texture;
   }
   let volumePaint: CanvasGradient | undefined;
   let crystals: Path2D[] | undefined;
@@ -272,9 +268,12 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     const center=trailCenter*width, half=trailHalfWidth*width;
     const left=Math.max(0,Math.round((trailCenter-trailHalfWidth)*128));
     const right=Math.min(128,Math.round((trailCenter+trailHalfWidth)*128));
-    const rise=Math.max(coverDepth(left),coverDepth(right))*0.85;
+    // A mature road is 40 CSS px tall even beside a low drift. Scale from zero
+    // with local accumulation, so activation and blizzard erosion never pop it in.
+    const maturity=(snow[left].depth/snow[left].ceiling+snow[right].depth/snow[right].ceiling)/2;
+    const rise=40*maturity;
     if (rise>0.05) {
-      trailTexture ??= packedSnowTexture();
+      trailTexture ??= winterRoadTexture();
       ctx.drawImage(trailTexture,center-half,height-rise,half*2,rise);
     }
     ctx.fillStyle='#fff';

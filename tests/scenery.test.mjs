@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {tab} from './helpers/tab.mjs';
 
-test('winter cover grows gradually with a stable inset blue trail and preserves live switches',()=>{
+test('winter cover grows gradually with a stable winter asphalt road and preserves live switches',()=>{
  const page=tab();page.click();page.tick(0);
  assert.equal(page.state().winterScenery,false);assert.equal(page.gradients().length,0);
  const buffers=page.backingBuffers(),reads=page.domReads();
@@ -18,13 +18,14 @@ test('winter cover grows gradually with a stable inset blue trail and preserves 
  assert.ok(centerDepth>0 && centerDepth<4.2);
  assert.ok(left>centerDepth && right>centerDepth,'both drifts rise above the persistent trail');
  assert.ok(Math.max(...points.map(p=>800-p[1]))<=52);
- assert.ok(rise>5 && y<795,'textured depression is visible between the drifts');
+ assert.ok(rise>=30 && rise<=40 && y<=770,'mature road stays at least 30 CSS px tall');
  assert.equal(texture.width,256);assert.equal(texture.height,128);
  assert.equal(page.textures().length,1,'texture is generated once and reused across frames');
- assert.equal(texture.commands.filter(c=>c[0]==='createRadialGradient').length,180,'soft packed grain texture');
+ assert.equal(texture.commands.filter(c=>c[0]==='createRadialGradient').length,240,'fine residual snow texture');
  const curves=texture.commands.filter(c=>c[0]==='quadraticCurveTo');
- assert.ok(curves.length>=5,'rounded perspective edges and raised banks');
- assert.ok(texture.commands.filter(c=>c[0]==='stroke').length===2,'two snowy relief edges');
+ assert.ok(curves.length>=2,'rounded perspective edges and raised banks');
+ assert.equal(texture.commands.filter(c=>c[0]==='stroke').length,0,'banks blend without sharp white stroke outlines');
+ assert.ok(texture.commands.some(c=>c[0]==='createLinearGradient' && c.at(-1).some(stop=>stop[1]==='#5e7280')),'blue grey asphalt between shaded banks');
  const commands=texture.commands.length;
  page.emit('document:scroll');page.flushLayout();page.update({count:50});page.tick(80100);
  assert.deepEqual([page.images().at(-1)[1],page.images().at(-1)[1]+page.images().at(-1)[3]],lane,'scroll and intensity never move the trail');
@@ -42,4 +43,23 @@ test('winter cover grows gradually with a stable inset blue trail and preserves 
  const next=page.images().at(-1);const fresh=[next[1],next[1]+next[3]];
  assert.notDeepEqual(fresh,resized,'a new start chooses a new trail');
  page.update({enabled:false});assert.equal(page.frames.size,0);
+});
+
+
+test('road grows continuously from zero, remains visible at saturation, and erodes with blizzard',()=>{
+ const page=tab();page.click();page.update({winterScenery:true,accumulationSpeed:10});page.tick(0);
+ assert.equal(page.images().length,0,'no road before any accumulation');
+ let previous=0;
+ for(let i=1;i<=600;i++){
+  page.tick(i*100);const image=page.images().at(-1);if(!image)continue;
+  const rise=image[4];assert.ok(rise>=previous-1e-8 && rise-previous<3,'gradual growth without a sudden minimum-height jump');previous=rise;
+ }
+ assert.ok(previous>=30 && previous<=40);assert.equal(page.textures().length,1);
+ page.update({triggerBlizzard:true});let eroded=false;
+ for(let i=601;i<=745;i++){
+  page.tick(i*100);const image=page.images().at(-1);
+  if(image && image[4]<previous-0.1)eroded=true;
+ }
+ assert.ok(eroded,'road follows the existing storm erosion');assert.equal(page.inspect().blizzard.active,false);
+ assert.equal(page.images().length,0,'fully cleared ground has no floating road');page.update({enabled:false});
 });
