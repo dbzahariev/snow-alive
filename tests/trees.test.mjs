@@ -8,7 +8,7 @@ test('trees accumulate, shake into bounded powder, regrow, preserve outside clic
  const buffers=page.backingBuffers();page.update({interactiveTrees:true,winterScenery:true,accumulationSpeed:10});
  for(let frame=1;frame<=400;frame++)page.tick(frame*100);
  const state=page.inspect();assert.equal(state.particles,150);assert.ok(state.treeState.trees.length>0);
- const texture=page.images().at(-1),center=texture[1]+texture[3]/2,half=texture[3]/2;
+ const texture=page.images().find(image=>image[0].width===256),center=texture[1]+texture[3]/2,half=texture[3]/2;
  for(const t of state.treeState.trees)assert.ok(Math.abs(t.x-center)>half+t.size*0.38,'branches avoid the trail');
  const tree=state.treeState.trees.find(t=>t.snow>0.01);assert.ok(tree,'real flakes build branch snow');
  let prevented=0,stopped=0;

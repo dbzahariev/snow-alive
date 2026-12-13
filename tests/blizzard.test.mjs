@@ -25,7 +25,7 @@ test('one four-phase blizzard suppresses deposits, erodes snow and restores the 
   if(state.blizzard.phase===3)clearedDuringCalm ||= state.floor.every(s=>s.target===0 && s.depth===0);
   if(state.blizzard.phase===2)erosionSeen ||= state.floor.some((s,i)=>s.target<targets[i]);
   targets=state.floor.map(s=>s.target);
-  if(frame>26)assert.ok(state.treeState.trees.every(t=>t.snow===0),'wind sheds branch snow and blocks new accumulation');
+  if(frame>26)assert.ok(state.treeState.trees.every(t=>t.snow===0 && t.tipSnow===0),'wind sheds branch snow and blocks new accumulation');
   if(frame%20===0)page.update({triggerBlizzard:true});
  }
  assert.deepEqual([...phases],[0,1,2,3]);assert.ok(erosionSeen);
