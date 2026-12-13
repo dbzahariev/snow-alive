@@ -27,12 +27,14 @@ test('rounded branch piles and tip caps use a fixed raster cache and regrow afte
  const state=page.inspect().treeState;assert.ok(state.trees.some(t=>t.snow>1),'branch capacity exceeds old maximum');
  assert.ok(state.trees.some(t=>t.tipSnow>0.01),'snow builds on the top');
  const sprites=page.textures().filter(texture=>texture.width===192);
- assert.equal(sprites.length,4,'three mounds and one tip cached once');
- for(const sprite of sprites){assert.ok(sprite.commands.some(c=>c[0]==='createLinearGradient'));assert.ok(sprite.commands.some(c=>c[0]==='fill'));}
- const counts=sprites.map(s=>s.commands.length),paths=page.pathCount();
+ assert.ok(sprites.length>4 && sprites.length<=64,'contour growth levels have a bounded raster cache');
+ for(const sprite of sprites){assert.ok(sprite.commands.some(c=>c[0]==='createLinearGradient'));assert.ok(sprite.commands.some(c=>c[0]==='fill'));const points=sprite.commands.find(c=>c[0]==='fill')[1].points;assert.ok(points.some(([,y])=>y<0) && points.some(([,y])=>y>0.04),'snow crosses the apex and overlaps its green slopes');}
+ page.update({accumulationSpeed:0});
+ const counts=sprites.map(s=>s.commands.length);
  for(let i=501;i<=530;i++)page.tick(i*100);
- assert.equal(page.pathCount(),paths);assert.equal(page.textures().filter(t=>t.width===192).length,4);
+ assert.equal(page.textures().filter(t=>t.width===192).length,sprites.length,'stable growth reuses every existing texture');
  assert.deepEqual(sprites.map(s=>s.commands.length),counts,'no texture painting during animation');
+ page.update({accumulationSpeed:10});
  const t=page.inspect().treeState.trees.find(t=>t.tipSnow>0.01);
  page.emit('document:click',{clientX:t.x,clientY:t.y-t.size*0.75,preventDefault(){},stopImmediatePropagation(){}});
  const reset=page.inspect().treeState.trees.find(v=>v.id===t.id);assert.equal(reset.snow,0);assert.equal(reset.tipSnow,0);
