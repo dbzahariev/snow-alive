@@ -1,0 +1,294 @@
+{
+  "before": [
+    {
+      "stage": "calm",
+      "active": 0,
+      "drawCalls": 0,
+      "desired": 0,
+      "wind": -0.024970575674153974,
+      "snowAvailability": 0.921075460861842,
+      "activity": 0,
+      "width": null,
+      "height": null,
+      "canvasAlpha": null,
+      "speed": null,
+      "life": null,
+      "heightAboveRenderedContour": null,
+      "centerMaskedByRoad": 0,
+      "centersBelowGround": 0,
+      "drawsAfterDust": []
+    },
+    {
+      "stage": "moderate",
+      "active": 13,
+      "drawCalls": 13,
+      "desired": 13,
+      "wind": -0.23715651163188958,
+      "snowAvailability": 0.921075460861842,
+      "activity": 0.15762110784458522,
+      "width": {
+        "min": 3.389105677139014,
+        "mean": 4.409039381640748,
+        "max": 5.521666588727385
+      },
+      "height": {
+        "min": 1.694552838569507,
+        "mean": 2.204519690820374,
+        "max": 2.7608332943636924
+      },
+      "canvasAlpha": {
+        "min": 0.0032520484050164206,
+        "mean": 0.11383007208026052,
+        "max": 0.15762110784458522
+      },
+      "speed": {
+        "min": 75.73142527330674,
+        "mean": 82.20038369732039,
+        "max": 90.93931015347036
+      },
+      "life": {
+        "min": 0.873926667845808,
+        "mean": 1.3534096532805755,
+        "max": 1.892124659451656
+      },
+      "heightAboveRenderedContour": {
+        "min": 4.182002170060855,
+        "mean": 11.142172925318526,
+        "max": 18.071112005137365
+      },
+      "centerMaskedByRoad": 1,
+      "centersBelowGround": 0,
+      "drawsAfterDust": []
+    },
+    {
+      "stage": "gust",
+      "active": 46,
+      "drawCalls": 46,
+      "desired": 53,
+      "wind": 0.7514952957450712,
+      "snowAvailability": 0.921075460861842,
+      "activity": 0.6105814376566054,
+      "width": {
+        "min": 3.018382167443633,
+        "mean": 4.41541214662847,
+        "max": 5.954644390381873
+      },
+      "height": {
+        "min": 1.5091910837218165,
+        "mean": 2.207706073314235,
+        "max": 2.9773221951909363
+      },
+      "canvasAlpha": {
+        "min": 0.036303946093787655,
+        "mean": 0.5205795389799048,
+        "max": 0.6105814376566054
+      },
+      "speed": {
+        "min": 233.85625253594426,
+        "mean": 264.35380281035896,
+        "max": 291.82029891585677
+      },
+      "life": {
+        "min": 0.8175508175278083,
+        "mean": 1.3981074771722377,
+        "max": 1.889388083969243
+      },
+      "heightAboveRenderedContour": {
+        "min": 4.251640066153072,
+        "mean": 11.310099078872451,
+        "max": 19.308702416353526
+      },
+      "centerMaskedByRoad": 2,
+      "centersBelowGround": 0,
+      "drawsAfterDust": []
+    },
+    {
+      "stage": "blizzard",
+      "active": 71,
+      "drawCalls": 71,
+      "desired": 88,
+      "wind": 1.4534168747613303,
+      "snowAvailability": 0.921075460861842,
+      "activity": 0.9993139358585377,
+      "width": {
+        "min": 3.0720338872633874,
+        "mean": 4.493874752782547,
+        "max": 5.966640095226467
+      },
+      "height": {
+        "min": 1.5360169436316937,
+        "mean": 2.2469373763912737,
+        "max": 2.9833200476132333
+      },
+      "canvasAlpha": {
+        "min": 0.059090909090926284,
+        "mean": 0.6084946932674076,
+        "max": 0.78
+      },
+      "speed": {
+        "min": 452.48272439837575,
+        "mean": 512.2920354907292,
+        "max": 564.2940267448348
+      },
+      "life": {
+        "min": 0.8040155312744901,
+        "mean": 1.3583807879347278,
+        "max": 1.8992183652939276
+      },
+      "heightAboveRenderedContour": {
+        "min": 3.280030215043894,
+        "mean": 10.414895479802196,
+        "max": 16.936686741201925
+      },
+      "centerMaskedByRoad": 10,
+      "centersBelowGround": 0,
+      "drawsAfterDust": []
+    }
+  ],
+  "after": [
+    {
+      "stage": "calm",
+      "active": 0,
+      "drawCalls": 0,
+      "desired": 0,
+      "wind": -0.024970575674153974,
+      "snowAvailability": 0.944113191292763,
+      "activity": 0,
+      "width": null,
+      "height": null,
+      "canvasAlpha": null,
+      "speed": null,
+      "life": null,
+      "heightAboveRenderedContour": null,
+      "centerMaskedByRoad": 0,
+      "centersBelowGround": 0,
+      "drawsAfterDust": []
+    },
+    {
+      "stage": "moderate",
+      "active": 32,
+      "drawCalls": 32,
+      "desired": 33,
+      "wind": -0.23715651163188958,
+      "snowAvailability": 0.944113191292763,
+      "activity": 0.3682150422474877,
+      "width": {
+        "min": 21.11403648019279,
+        "mean": 29.94758379064882,
+        "max": 39.083786562353076
+      },
+      "height": {
+        "min": 3.7364300844949754,
+        "mean": 3.736430084494973,
+        "max": 3.7364300844949754
+      },
+      "canvasAlpha": {
+        "min": 0.0390747094710598,
+        "mean": 0.43327003760224025,
+        "max": 0.5157861650178394
+      },
+      "speed": {
+        "min": 96.34448908674074,
+        "mean": 108.91314004695072,
+        "max": 121.57800847147253
+      },
+      "life": {
+        "min": 1.5698235080577432,
+        "mean": 2.144384666974656,
+        "max": 2.5914087194018065
+      },
+      "heightAboveRenderedContour": {
+        "min": 2.683957986720543,
+        "mean": 6.736315298965444,
+        "max": 11.91245256548325
+      },
+      "centerMaskedByRoad": 2,
+      "centersBelowGround": 0,
+      "drawsAfterDust": []
+    },
+    {
+      "stage": "gust",
+      "active": 62,
+      "drawCalls": 62,
+      "desired": 64,
+      "wind": 0.7514952957450712,
+      "snowAvailability": 0.944113191292763,
+      "activity": 0.707926065341221,
+      "width": {
+        "min": 26.917168284419983,
+        "mean": 37.8994638739711,
+        "max": 50.343217863960675
+      },
+      "height": {
+        "min": 4.415852130682442,
+        "mean": 4.4158521306824445,
+        "max": 4.415852130682442
+      },
+      "canvasAlpha": {
+        "min": 0.054179993179964525,
+        "mean": 0.5813839938183025,
+        "max": 0.7151759099753237
+      },
+      "speed": {
+        "min": 305.4436276937083,
+        "mean": 348.7763362249212,
+        "max": 385.4917090489077
+      },
+      "life": {
+        "min": 1.4003023902885614,
+        "mean": 1.9772005433577204,
+        "max": 2.599147307593375
+      },
+      "heightAboveRenderedContour": {
+        "min": 2.446235516150182,
+        "mean": 6.888404619915809,
+        "max": 11.025711496322913
+      },
+      "centerMaskedByRoad": 5,
+      "centersBelowGround": 0,
+      "drawsAfterDust": []
+    },
+    {
+      "stage": "blizzard",
+      "active": 87,
+      "drawCalls": 87,
+      "desired": 90,
+      "wind": 1.4534168747613303,
+      "snowAvailability": 0.944113191292763,
+      "activity": 0.9994854461316731,
+      "width": {
+        "min": 29.776785737648606,
+        "mean": 42.91120001876662,
+        "max": 55.70346655882895
+      },
+      "height": {
+        "min": 4.998970892263346,
+        "mean": 4.998970892263345,
+        "max": 4.998970892263346
+      },
+      "canvasAlpha": {
+        "min": 0.03954270408957862,
+        "mean": 0.6869769470014551,
+        "max": 0.78
+      },
+      "speed": {
+        "min": 593.0174194699603,
+        "mean": 662.6996791957649,
+        "max": 746.6982757998909
+      },
+      "life": {
+        "min": 1.4082752716727553,
+        "mean": 1.981893034610127,
+        "max": 2.5943366405554116
+      },
+      "heightAboveRenderedContour": {
+        "min": 2.32493037205586,
+        "mean": 7.620986676319016,
+        "max": 11.861048205694033
+      },
+      "centerMaskedByRoad": 6,
+      "centersBelowGround": 0,
+      "drawsAfterDust": []
+    }
+  ]
+}

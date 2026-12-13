@@ -8,7 +8,7 @@ const code=(await transformWithOxc(readFileSync(new URL('../src/snow-dust.ts',im
 function fixture(){
  let sprites=0,painted=0,images=[];
  const ctx={globalAlpha:1,drawImage(...args){images.push({alpha:this.globalAlpha,args});}};
- class OffscreenCanvas{constructor(){sprites++;}getContext(){return {beginPath(){},arc(){},fill(){painted++;}};}}
+ class OffscreenCanvas{constructor(){sprites++;}getContext(){return {beginPath(){},arc(){},fill(){painted++;},fillRect(){painted++;},createLinearGradient(){return {addColorStop(){}};}};}}
  const factory=runInNewContext(code.replace(/export\s+(?=function)/g,'')+';createSnowDust;', {OffscreenCanvas});
  return {dust:factory(),ctx,images,resources:()=>({sprites,painted})};
 }
@@ -20,11 +20,11 @@ test('dust is visual only, absent without snow or calm, bounded, directional, fi
  for(let i=0;i<200;i++)dust.draw(ctx,1/60,1000,800,0,()=>30);
  assert.equal(dust.inspect().count,0);
  for(let i=0;i<300;i++)dust.draw(ctx,1/60,1000,800,-0.3,()=>30);
- const moderate=dust.inspect().count;assert.ok(moderate>0 && moderate<30);
+ const moderate=dust.inspect().count;assert.ok(moderate>0 && moderate<50);
  const prior=f.images.length;for(let i=0;i<300;i++)dust.draw(ctx,1/60,1000,800,1.5,()=>30);
  assert.ok(dust.inspect().count>moderate && dust.inspect().count<=96);assert.equal(dust.inspect().allocated,96);
- assert.deepEqual(f.resources(),{sprites:1,painted:1});
- assert.ok(f.images.slice(prior).every(v=>v.alpha<=0.78 && v.args[3]>=3 && v.args[3]<=6 && v.args[4]<=3),'small translucent grains, not clouds');
+ assert.deepEqual(f.resources(),{sprites:1,painted:3});
+ assert.ok(f.images.slice(prior).every(v=>v.alpha<=0.78 && v.args[3]>=18 && v.args[3]<=57 && v.args[4]<=5),'thin translucent streams, not clouds');
  assert.ok(f.images.some(v=>v.alpha>0 && v.alpha<0.03),'birth/death fade');
  const full=dust.inspect().level;dust.enable(false);dust.draw(ctx,1/60,1000,800,1.5,()=>30);
  assert.ok(dust.inspect().level<full && dust.inspect().level>0,'OFF starts a smooth fade immediately');
@@ -91,18 +91,19 @@ test('entering calm immediately stops births while existing grains fade naturall
 });
 
 
-test('visibility tuning doubles grain dimensions and alpha with distinct wind levels and stronger horizontal drift',()=>{
+test('horizontal streams have visible density, elongated grain groups and distinct wind levels',()=>{
  const levels=[];
  for(const wind of [0.3,0.7,1.5]){
   const {dust,ctx,images}=fixture();dust.enable(true);
   for(let i=0;i<300;i++)dust.draw(ctx,1/60,10000,800,wind,()=>30);
   images.length=0;dust.draw(ctx,0,10000,800,wind,()=>30);
   const first=images.slice(),alpha=Math.max(...images.map(v=>v.alpha));
-  assert.ok(images.every(v=>v.args[3]>=3 && v.args[3]<=6 && v.args[4]>=1.5 && v.args[4]<=3));
+  assert.ok(images.every(v=>v.args[3]>=18 && v.args[3]<=57 && v.args[4]>=3 && v.args[4]<=5 && v.args[3]/v.args[4]>5));
   assert.ok(alpha>Math.min(0.42,dust.inspect().level*0.5)*1.8,'visible alpha is approximately doubled, capped below opaque');
+  assert.ok(alpha>0.45,'moderate streams are no longer near-transparent');
   levels.push({count:dust.inspect().count,alpha});
   images.length=0;dust.draw(ctx,0.001,10000,800,wind,()=>30);
-  assert.ok(images[0].args[1]-first[0].args[1]>=wind*(220+0.7*130)*0.001-1e-8,'horizontal motion uses the strengthened wind speed');
+  assert.ok(images[0].args[1]-first[0].args[1]>=wind*(280+0.7*180)*0.001-1e-8,'horizontal motion uses the strengthened wind speed');
  }
  assert.ok(levels[0].count<levels[1].count && levels[1].count<levels[2].count);
  assert.ok(levels[0].alpha<levels[1].alpha && levels[1].alpha<levels[2].alpha);

@@ -1,0 +1,137 @@
+{
+  "states": [],
+  "samples": [
+    {
+      "enabled": false,
+      "frames": 132,
+      "elapsed": 2184.5,
+      "renderedFPS": 59.96795605401694,
+      "callbackFPS": 59.96795605401694,
+      "meanMs": 1.123484849252484,
+      "p95Ms": 1.7000000178813934,
+      "p99Ms": 2.300000011920929,
+      "p95GapMs": 18.299999982118607,
+      "dust": {
+        "enabled": false,
+        "count": 0,
+        "capacity": 96,
+        "allocated": 0,
+        "level": 0,
+        "drawn": 0,
+        "sprite": false
+      },
+      "storm": {
+        "active": true,
+        "phase": 1,
+        "time": 3.199999999999598,
+        "cycles": 1,
+        "dust": 0
+      },
+      "particles": 150
+    },
+    {
+      "enabled": true,
+      "frames": 132,
+      "elapsed": 2184.5,
+      "renderedFPS": 59.96795605401694,
+      "callbackFPS": 59.96795605401694,
+      "meanMs": 1.5121212136564832,
+      "p95Ms": 2.600000023841858,
+      "p99Ms": 2.9000000059604645,
+      "p95GapMs": 18.299999982118607,
+      "dust": {
+        "enabled": true,
+        "count": 88,
+        "capacity": 96,
+        "allocated": 96,
+        "level": 0.9999998953042668,
+        "drawn": 88,
+        "sprite": true
+      },
+      "storm": {
+        "active": true,
+        "phase": 1,
+        "time": 3.199999999999598,
+        "cycles": 1,
+        "dust": 0
+      },
+      "particles": 150
+    },
+    {
+      "enabled": true,
+      "frames": 132,
+      "elapsed": 2184.9000000059605,
+      "renderedFPS": 59.9569774358747,
+      "callbackFPS": 59.9569774358747,
+      "meanMs": 1.5174242413856767,
+      "p95Ms": 2.699999988079071,
+      "p99Ms": 3.4000000059604645,
+      "p95GapMs": 20.099999994039536,
+      "dust": {
+        "enabled": true,
+        "count": 88,
+        "capacity": 96,
+        "allocated": 96,
+        "level": 0.9999998953042668,
+        "drawn": 88,
+        "sprite": true
+      },
+      "storm": {
+        "active": true,
+        "phase": 1,
+        "time": 3.199999999999598,
+        "cycles": 1,
+        "dust": 0
+      },
+      "particles": 150
+    },
+    {
+      "enabled": false,
+      "frames": 132,
+      "elapsed": 2184.9000000059605,
+      "renderedFPS": 59.9569774358747,
+      "callbackFPS": 59.9569774358747,
+      "meanMs": 1.1022727270469521,
+      "p95Ms": 1.7999999821186066,
+      "p99Ms": 2.5,
+      "p95GapMs": 20.099999994039536,
+      "dust": {
+        "enabled": false,
+        "count": 0,
+        "capacity": 96,
+        "allocated": 0,
+        "level": 0,
+        "drawn": 0,
+        "sprite": false
+      },
+      "storm": {
+        "active": true,
+        "phase": 1,
+        "time": 3.199999999999598,
+        "cycles": 1,
+        "dust": 0
+      },
+      "particles": 150
+    }
+  ],
+  "summary": {
+    "off": {
+      "meanMs": 1.1128787881497182,
+      "p95Ms": 1.75,
+      "p99Ms": 2.4000000059604645,
+      "renderedFPS": 59.962466744945814,
+      "callbackFPS": 59.962466744945814,
+      "p95GapMs": 19.19999998807907
+    },
+    "on": {
+      "meanMs": 1.51477272752108,
+      "p95Ms": 2.6500000059604645,
+      "p99Ms": 3.1500000059604645,
+      "renderedFPS": 59.962466744945814,
+      "callbackFPS": 59.962466744945814,
+      "p95GapMs": 19.19999998807907
+    },
+    "deltaMeanMs": 0.40189393937136186,
+    "deltaFPS": 0
+  }
+}
