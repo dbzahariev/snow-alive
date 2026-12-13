@@ -60,3 +60,9 @@ Page geometry, CSS properties, text-node presence/geometry and tree-click coordi
 The approved v0.8.2 release tag is the functional baseline. v1.0.0 changes version metadata, documentation and release packaging, and removes test-only inspection endpoints from production bundles. Existing local warning/error messages remain for actual startup/control failures; no per-frame/debug logging is shipped. Historical test screenshots, measurements, scripts and reports remain in the repository but are excluded from the ZIP.
 
 The approved SnowAlive name and PNG icons replace the former SnowTab branding. Storage identifiers, extension ID, repository and historical tags remain unchanged. No new runtime dependencies, effect rendering changes, physics changes or default-setting changes are included. Accepted visual defects are intentionally preserved.
+
+## License and artwork
+
+SnowAlive is licensed under the standard [PolyForm Noncommercial License 1.0.0](LICENSE) (`PolyForm-Noncommercial-1.0.0`), without additional restrictions. The full, unchanged license text is copied from the [official PolyForm Project release](https://github.com/polyformproject/polyform-licenses/blob/1.0.0/PolyForm-Noncommercial-1.0.0.md). Third-party dependencies retain their respective licenses.
+
+The SnowAlive logo and corresponding PNG icons were developed specifically for SnowAlive with AI assistance and approved by the project owner.
