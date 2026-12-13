@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="SnowAlive — Watch winter come alive. Official information and privacy policy for version 1.0.0.">
+<meta name="color-scheme" content="dark">
+<title>SnowAlive — Watch winter come alive.</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark;--bg:#101e31;--panel:#172c46;--text:#edf8ff;--muted:#b7cde0;--line:#35506b;--ice:#bce6ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0,#254664 0,transparent 52%),var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--ice);text-underline-offset:4px}a:hover{color:white}a:focus-visible,button:focus-visible{outline:3px solid var(--ice);outline-offset:5px}
+.wrap{max-width:1060px;margin:auto;padding:0 32px}header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-top:28px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.03em}.brand img{width:36px;height:36px}
+.languages{display:flex;gap:4px;background:#0d1a2c;border:1px solid var(--line);border-radius:24px;padding:4px}
+button{border:0;border-radius:20px;background:transparent;color:var(--muted);padding:7px 16px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}button[aria-pressed=true]{background:var(--ice);color:#142438}
+.hero{padding:76px 0 64px;display:grid;grid-template-columns:1fr 180px;gap:48px;align-items:center}.hero img{width:180px;height:180px;filter:drop-shadow(0 16px 30px #050f1b66)}
+.eyebrow{text-transform:uppercase;letter-spacing:.18em;color:var(--ice);font-size:12px;font-weight:650}h1{font-size:clamp(44px,7vw,72px);line-height:1.1;letter-spacing:-.05em;margin:12px 0 16px}.tagline{font-size:clamp(20px,3vw,26px);color:var(--muted);margin:0}.intro{max-width:600px;color:var(--muted);margin:20px 0 0}
+.pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}.pill{border:1px solid var(--line);border-radius:20px;padding:3px 12px;color:var(--ice);font-size:12px}
+main{padding-bottom:64px}.policy{border:1px solid var(--line);border-radius:20px;background:linear-gradient(140deg,#1b324c,#15273d);padding:40px 44px}
+h2{font-size:28px;line-height:1.3;letter-spacing:-.025em;margin:0 0 10px}h3{font-size:18px;margin:30px 0 8px}p{margin:0 0 14px}.meta{color:var(--muted);font-size:14px}.lead{color:var(--text);font-size:18px;margin-top:26px}.policy p,.policy li{max-width:78ch}.policy p:not(.lead){color:var(--muted)}ul{padding-left:22px;color:var(--muted)}
+.permissions{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0 24px}.permission{border:1px solid var(--line);border-radius:12px;padding:18px;background:#101f3266}.permission code{font-size:15px;color:var(--ice)}.permission p{font-size:14px;margin:8px 0 0}
+.note{border-left:3px solid #78a7c7;padding:2px 0 2px 18px;margin:18px 0}.links{display:flex;flex-wrap:wrap;gap:12px 24px}footer{border-top:1px solid var(--line);padding:24px 0 32px;color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:640px){.wrap{padding:0 20px}header{padding-top:20px}.hero{padding:48px 0 38px;grid-template-columns:1fr;gap:24px}.hero img{width:104px;height:104px;grid-row:1}.policy{padding:26px 22px;border-radius:16px}.permissions{grid-template-columns:1fr;gap:10px}h2{font-size:25px}.brand{font-size:14px}.languages button{padding:6px 12px}body{font-size:15px}}
+@media(prefers-reduced-motion:no-preference){a,button{transition:background .15s,color .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="brand"><img src="assets/logo.svg" width="36" height="36" alt="">SnowAlive</div><nav class="languages" aria-label="Language / Език"><button type="button" data-language="en" aria-pressed="true" lang="en">EN</button><button type="button" data-language="bg" aria-pressed="false" lang="bg">BG</button></nav></header>
+<main>
+<section class="hero" aria-labelledby="product-name"><div><span class="eyebrow">SnowAlive · v1.0.0</span><h1 id="product-name">SnowAlive</h1><p class="tagline">Watch winter come alive.</p><p class="intro" data-locale="en">A little winter, right in your browser. Snowflakes, snow-covered trees and a changing winter landscape, brought to life on the page you choose.</p><p class="intro" data-locale="bg" hidden>Малко зима в твоя браузър. Снежинки, заснежени дръвчета и променящ се зимен пейзаж оживяват върху избраната от теб страница.</p><div class="pills"><span class="pill" data-locale="en">Local effects</span><span class="pill" data-locale="en">No tracking</span><span class="pill" data-locale="bg" hidden>Локални ефекти</span><span class="pill" data-locale="bg" hidden>Без проследяване</span></div></div><img src="assets/logo.svg" alt="SnowAlive" width="180" height="180"></section>
+<article class="policy" data-locale="en" lang="en" aria-labelledby="privacy-en">
+<h2 id="privacy-en">Privacy policy</h2>
+<p class="meta">Extension version 1.0.0 · Effective date: <time datetime="2026-12-13">13 December 2026</time></p>
+<p class="lead">SnowAlive runs its visual effects locally in your browser. The extension does not send user data to its developer or to third parties.</p>
+<h3>What stays on your device</h3>
+<p>SnowAlive saves your preferences in <code>chrome.storage.local</code>, not Chrome's synchronized storage. These include snowflake count, accumulation speed and your choices for button snow, video and fullscreen behavior, realistic snowflakes, drifts and road, interactive trees, automatic blizzards, dynamic weather and snow dust. Existing defaults are preserved.</p>
+<p>Snowfall positions, accumulated snow, the enabled state of each tab and page geometry are temporary in-memory state, not saved browsing records. You can change preferences in the extension popup. Removing the extension removes its local extension storage.</p>
+<h3>Temporary page processing</h3>
+<p>When you activate SnowAlive on a page, it temporarily processes element positions, dimensions, styles, visibility and layout changes to place snow and protect page content. It checks whether text nodes are nonempty and measures their geometry; it does not save or transmit page text or read form and password field values. Tree clicks are matched against cached tree shapes using click coordinates, without creating click history.</p>
+<p>Existing video embed addresses may be recognized locally to apply your video preferences. SnowAlive does not fetch those videos or capture audio or video. Page elements and layout information remain in memory on your device.</p>
+<h3>Why these permissions are needed</h3>
+<div class="permissions"><div class="permission"><code>activeTab</code><p>Temporary access to the selected page after your extension action, without permanent access to all sites.</p></div><div class="permission"><code>scripting</code><p>Runs the extension's locally packaged effect and control code in the selected tab.</p></div><div class="permission"><code>storage</code><p>Saves your preferences locally and applies setting changes.</p></div></div>
+<p>No browsing-history, cookies, identity, location, camera or microphone permission is requested. There are no persistent host permissions.</p>
+<h3>No tracking or external services</h3>
+<p>The extension contains no tracking, advertising, analytics, telemetry uploads or account system. It initiates no external network requests and loads no remote executable code, fonts or visual assets. Effect scripts and the Worker are packaged with the extension. Local warning or error messages for startup/control failures stay in Chrome's console and are not uploaded.</p>
+<h3>This website and GitHub Pages</h3>
+<div class="note"><p>This policy's extension statements describe SnowAlive v1.0.0, not the independent operation of Chrome, visited websites or this site's hosting provider.</p></div>
+<p>This static website uses only local resources and has no cookies, analytics, tracking scripts or stored language preference. When hosted on GitHub Pages, GitHub receives the requests needed to serve the site and may process technical data such as your IP address and request information under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>. That hosting activity is separate from the extension, which does not send user data to GitHub. Following external links is also separate from extension operation.</p>
+<h3>Contact</h3>
+<p>For privacy questions, contact <a href="mailto:dbzahariev@gmail.com">dbzahariev@gmail.com</a>. If you email us, your email provider and the recipient process the message and the information you choose to include; this is separate from automatic extension operation.</p>
+<h3>Project and license</h3>
+<p>SnowAlive uses the standard PolyForm Noncommercial License 1.0.0, without additional restrictions. The original logo was developed specifically for SnowAlive with AI assistance and approved by the project owner.</p>
+<div class="links"><a href="https://github.com/dbzahariev/snow-tab">GitHub repository</a><a href="https://github.com/dbzahariev/snow-tab/blob/main/LICENSE">Project license</a><a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial 1.0.0</a></div>
+</article>
+<article class="policy" data-locale="bg" lang="bg" aria-labelledby="privacy-bg" hidden>
+<h2 id="privacy-bg">Политика за поверителност</h2>
+<p class="meta">Версия на разширението 1.0.0 · В сила от: <time datetime="2026-12-13">13 декември 2026 г.</time></p>
+<p class="lead">SnowAlive изпълнява визуалните ефекти локално в браузъра. Разширението не изпраща потребителски данни до разработчика или трети страни.</p>
+<h3>Какво остава на устройството</h3>
+<p>SnowAlive запазва предпочитанията ти в <code>chrome.storage.local</code>, а не в синхронизираното хранилище на Chrome. Това включва броя снежинки, скоростта на натрупване и избора за сняг върху бутони, поведение при видео и fullscreen, реалистични снежинки, преспи и път, интерактивни дръвчета, автоматична виелица, динамично време и снежен прах. Съществуващите настройки по подразбиране са запазени.</p>
+<p>Позициите на снежинките, натрупаният сняг, включването за отделния таб и геометрията на страницата са временно състояние в паметта, а не запазена история на сърфиране. Можеш да променяш предпочитанията от панела на разширението. Премахването на разширението премахва неговото локално хранилище.</p>
+<h3>Временно обработване на страницата</h3>
+<p>Когато активираш SnowAlive върху страница, то временно обработва позиции, размери, стилове, видимост и промени в оформлението на елементите, за да разположи снега и да предпази съдържанието. Проверява дали текстовите възли са непразни и измерва геометрията им; не запазва и не изпраща текста на страницата и не чете стойностите в полета на формуляри и пароли. Координатите на кликовете върху дръвчетата се сравняват с кешираните им форми, без да се създава история на кликовете.</p>
+<p>Съществуващи адреси на вградени видеоплейъри може да се разпознават локално за прилагане на предпочитанията за видео. SnowAlive не изтегля тези видеа и не записва звук или видео. Елементите и геометрията на страницата остават в паметта на устройството.</p>
+<h3>Защо са нужни разрешенията</h3>
+<div class="permissions"><div class="permission"><code>activeTab</code><p>Временен достъп до избраната страница след действие с разширението, без постоянен достъп до всички сайтове.</p></div><div class="permission"><code>scripting</code><p>Изпълнява локално пакетирания код за ефектите и управлението в избрания таб.</p></div><div class="permission"><code>storage</code><p>Запазва предпочитанията локално и прилага промените в настройките.</p></div></div>
+<p>Не се изискват разрешения за история на сърфиране, cookies, самоличност, местоположение, камера или микрофон. Няма постоянни разрешения за достъп до сайтове.</p>
+<h3>Без проследяване и външни услуги</h3>
+<p>Разширението няма проследяване, реклами, анализатори, изпращане на телеметрия или система за акаунти. Не инициира външни мрежови заявки и не зарежда отдалечен изпълним код, шрифтове или графични ресурси. Скриптовете за ефектите и Worker-ът са пакетирани с разширението. Локалните предупреждения и грешки при стартиране или управление остават в конзолата на Chrome и не се изпращат.</p>
+<h3>Този сайт и GitHub Pages</h3>
+<div class="note"><p>Твърденията за разширението в тази политика описват SnowAlive v1.0.0, а не самостоятелната работа на Chrome, посещаваните сайтове или хостинг доставчика на този сайт.</p></div>
+<p>Този статичен сайт използва само локални ресурси и няма cookies, анализатори, проследяващи скриптове или запазване на избрания език. При хостване чрез GitHub Pages GitHub получава заявките, необходими за предоставянето на сайта, и може да обработва технически данни като IP адрес и информация за заявките съгласно <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">политиката за поверителност на GitHub</a>. Това е отделно от разширението, което не изпраща потребителски данни към GitHub. Отварянето на външни връзки също е отделно от работата на разширението.</p>
+<h3>Контакт</h3>
+<p>За въпроси относно поверителността: <a href="mailto:dbzahariev@gmail.com">dbzahariev@gmail.com</a>. Ако ни пишеш, доставчикът на електронна поща и получателят обработват съобщението и информацията, която решиш да включиш; това е отделно от автоматичната работа на разширението.</p>
+<h3>Проект и лиценз</h3>
+<p>SnowAlive използва стандартния PolyForm Noncommercial License 1.0.0 без допълнителни ограничения. Оригиналното лого е разработено специално за SnowAlive с помощта на AI и одобрено от собственика на проекта.</p>
+<div class="links"><a href="https://github.com/dbzahariev/snow-tab">GitHub хранилище</a><a href="https://github.com/dbzahariev/snow-tab/blob/main/LICENSE">Лиценз на проекта</a><a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial 1.0.0</a></div>
+</article>
+</main>
+<footer><span>SnowAlive · Watch winter come alive.</span><p class="meta">v1.0.0 · 2026</p></footer>
+</div>
+<script>
+document.querySelectorAll('[data-language]').forEach(button => {
+  button.addEventListener('click', () => {
+    const language = button.dataset.language;
+    document.documentElement.lang = language;
+    document.querySelectorAll('[data-locale]').forEach(element => {
+      element.hidden = element.dataset.locale !== language;
+    });
+    document.querySelectorAll('[data-language]').forEach(control => {
+      control.setAttribute('aria-pressed', String(control.dataset.language === language));
+    });
+  });
+});
+</script>
+</body>
+</html>
