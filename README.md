@@ -1,361 +1,60 @@
-# SnowTab v0.0.10
+# SnowTab v1.0.0 RELEASE
 
-Chrome разширение с Manifest V3, TypeScript и Vite. Иконата отваря минимален
-popup с превключвател за снеговалежа в активния таб и плъзгач за интензивност.
-Началната стойност е 20 частици; диапазонът е 10–150 със стъпка 10 и видим брой.
-Белите кръгли частици имат различни размери, прозрачност и скорост на падане.
-След долния край се появяват отново отгоре.
-Всяка снежинка се поклаща плавно с индивидуални амплитуда, честота и фаза.
-Общ лек вятър плавно променя силата и посоката си. След страничния край
-снежинките се появяват от противоположната страна, след като излязат изцяло.
-При преминаване на долния край снежинките постепенно добавят сняг към
-неравномерна покривка със заоблени форми в същия Canvas. Височината е
-ограничена до 30 CSS пиксела, независимо от плътността на дисплея.
-Преспите имат различни височини и ширини, несиметрични склонове и ясни
-вдлъбнатини. Всяка част от профила има собствена граница на натрупване,
-затова вдлъбнатините се запазват и при продължителен снеговалеж.
-Покривката остава долу във видимия екран при скролиране и следва прозореца
-при resize. Изключването я премахва; повторното включване започва от нулата.
+SnowTab is a Manifest V3 Chrome extension that adds the approved decorative winter scene to the active HTTP/HTTPS tab. Version 1.0.0 preserves the functionality, rendering, physics and defaults approved in v0.8.2. It is a release-preparation change, not a new effect or visual correction.
 
-Анимацията използва requestAnimationFrame, спира в скрит таб и продължава при
-връщане. Canvas следва размерите на прозореца и пропуска кликовете чрез
-pointer-events: none. Превключвателят включва и изключва снега независимо
-за всеки таб. Отварянето на popup само проверява реалното състояние.
-Плъзгачът задава целевия брой частици веднага, без нов Canvas, презареждане
-или нулиране на преспите. Вече падащите снежинки запазват позицията,
-размера, прозрачността, скоростта и поклащането си. При увеличение новите
-влизат само отгоре, постепенно — до 10 допълнителни снежинки в секунда.
-При намаление излишните достигат покривката и добавят сняг, след което
-не се появяват отново. Затова действително падащият брой достига избрания
-естествено, с време за преход. Popup показва избрания целеви брой.
-При бързо местене важи последната стойност; няма опашка от бъдещи частици
-и общият брой остава до 150. Появата на частици спира заедно с анимацията
-в скрит таб. Последната избрана интензивност се пази в
-`chrome.storage.local` и се използва при следващо включване в нов таб.
-Работещите други табове запазват своята интензивност; popup показва реално
-зададената цел за активния таб. Промяна на плъзгача при изключен сняг запазва настройката,
-без да включва снеговалежа.
-При изключване се отменя requestAnimationFrame, премахват се listeners за
-resize и visibilitychange, частиците и Canvas с неговия графичен буфер.
-Презареждане на страницата премахва снега; превключвателят го стартира отново.
-Без автоматично топене, други настройки, Angular, сървър или външни услуги.
+## Features and architecture
 
-## Защита на видеото и настройки във v0.0.10
+- Classic round flakes or cached realistic six-arm flakes with individual rotation and spatial tumbling.
+- 10-150 snowfall particles, a 0.0x-10.0x accumulation multiplier and a maximum 60 FPS animation gate. Existing flakes and accumulated snow survive live setting changes.
+- Ground snow, button accumulation with natural shedding from moving controls, optional drifts and a winter asphalt road, interactive snowy trees, a four-phase blizzard, dynamic winter weather and opt-in horizontal ground snow dust.
+- Snow dust has its own reusable 96-slot pool and cached grain sprite. It is visual only, follows wind and actual ground cover, and leaves asphalt clear.
+- One dedicated Worker per active tab, inside one extension iframe, and two OffscreenCanvas layers (snowfall/scene and button snow). Page coordinates are cached by the shared DOM coordinator. No main-thread rendering fallback.
+- Hidden tabs pause animation. Resuming discards hidden time rather than fast-forwarding. Stopping releases the Worker, observers, listeners and canvases.
+- Clicking a tree shakes off its snow; clicks outside trees and ordinary page scrolling remain available. Snowfall is opt-in per tab and ends on page reload.
 
-Popup има три независими настройки:
+## Unchanged defaults
 
-- **Натрупване върху бутони** (по подразбиране ON) — изключването премахва преспите върху бутони,
-  без да спира снеговалежа или да нулира долната покривка.
-- **Защита на видеото** (по подразбиране ON) — маскира видимите HTML `video` елементи, включително
-  native контролите. Малки преспи растат над горния ръб. При изключване няма
-  видео маскиране или специално натрупване по този ръб.
-- **Снеговалеж при fullscreen** (по подразбиране OFF) — при OFF Canvas е
-  скрит и анимацията е на пауза във fullscreen. При ON същият Canvas се
-  премества във fullscreen контейнера. За native `video`/`iframe`, които не
-  рисуват дъщерни елементи, Canvas използва немодален manual popover в top layer.
-  Защитата на видеото остава независима: ON изрязва плейъра, OFF допуска сняг
-  пред картината. Излизането възстановява Canvas в документа без нов цикъл,
-  пресъздаване на частици или загуба на натрупаната покривка.
+| Setting | Default |
+| --- | --- |
+| Snowfall in a tab | OFF |
+| Intensity | 20 particles (10-150, step 10) |
+| Accumulation speed | 1.0x (0.0x-10.0x, step 0.1) |
+| Button accumulation | ON |
+| Snowfall over video | OFF (stored videoProtection=true) |
+| Snowfall in fullscreen | OFF |
+| Realistic flakes | OFF |
+| Drifts and road | OFF |
+| Interactive trees | OFF |
+| Automatic blizzard | OFF |
+| Dynamic winter weather | OFF |
+| Snow dust | OFF |
 
-Настройките се запазват в `chrome.storage.local` и се прилагат незабавно,
-включително към другите табове с работещ SnowTab. При включване на отделна
-функция не се пресъздава основният Canvas и не се нулират останалите преспи.
-Не са добавени разрешения или библиотеки. Ограничението до 60 FPS остава.
+Preferences remain in chrome.storage.local with the existing names and values. The enabled state and live simulation are not persisted. Fullscreen ON takes priority over video protection; exiting restores the saved video preference. Player controls never receive button snow. Other active tabs receive live option changes, while particle-count changes retain their established per-tab behavior.
 
-Изрязването се прилага към целия снежен слой: падащи частици, преспи върху
-бутони и долна покривка. За известни player обвивки (`#movie_player`, `.html5-video-player`,
-`.video-js`, `.plyr`, `.jwplayer`, `[data-player]`) се защитава цялата обвивка,
-за да останат видими и външните контроли. Canvas остава с `pointer-events: none`.
-Координатите са кеширани. Scroll/resize, промени в DOM, layout shifts и CSS
-движение обновяват защитата при необходимост. Промените се прилагат към
-локалните видео области без глобално скриване на Canvas.
+## Install and develop
 
-Корекцията за youtube.com остава във v0.0.10. При проверка на реалния сайт
-`body` имаше височина 0 и `overflow-y: scroll`, а root беше с видим overflow.
-Предишният код изрязваше по нулевия BODY правоъгълник и пропускаше плейъра.
-Този overflow се прилага към viewport; кешът вече отчита това. YouTube
-плейърът е самостоятелна защитена повърхност и стабилна идентичност за преспите,
-дори когато `video.html5-main-video` е скрит или подменен. Дублираните
-VIDEO/player кандидати се обединяват. Scroll, resize, CSS transitions и
-`yt-navigate-finish`/`yt-player-updated` обновяват кеша при промяна на режима
-или динамична навигация. Рисуването и сблъсъците използват кешовете.
-Преди рисуване се обработва чакащата геометрия; само при активно геометрично
-CSS движение засегнатите повърхности се измерват във всеки обработен кадър.
+Requires Chrome 133 or newer and a supported Node/npm installation for development.
 
-Проверено е и на реалния youtube.com с възпроизвеждане на видео, Normal,
-Theater, Mini player, SPA навигация и трите fullscreen комбинации.
-Методът, резултатите и границите на проверката са в
-[отчета за YouTube](docs/youtube-v0.0.10.md).
-
-Допълнителната оптимизация във v0.0.10 премахва пълните DOM/hit-test
-преизчисления на преспите при обновяване на прогреса, времето и hover
-графиката на плейъра. Реалните промени на контроли, разположение и закриване
-продължават да обновяват кеша; layout shifts се проверяват отложено и
-обединено. Запазени са един Canvas, всички настройки, визията и максимум
-60 FPS. Причината, сравнителните измервания и ограниченията са описани в
-[отчета за производителността](docs/youtube-performance-v0.0.10.md).
-
-Корекцията за активно движение върху YouTube thumbnails и бутони премахва
-ненужното скриване на Canvas при зареждане на thumbnail изображения.
-Видео наблюдателят проверява зависимите контейнери и запазва маската при
-непроменена геометрия. Hit-test пробите на незасегнатите бутони също се
-използват повторно, без намаляване на точността на контурите.
-[Отчет за активния hover тест](docs/youtube-hover-v0.0.10.md).
-
-### Общ DOM координатор във v0.0.10
-
-Бутоните и видео защитата споделят един MutationObserver, ResizeObserver,
-наблюдател на layout shifts и общи listeners за основния документ.
-Callbacks събират сигнали; обединена фаза извършва DOM четенията,
-след което прилага кешовете преди следващото рисуване. Няма втори animation loop.
-Отделни observers за достъпни iframe документи има само при видео защита.
-
-Кандидатите се откриват първоначално, после се обновяват чрез добавените поддървета,
-премахнатите елементи и промени в интерактивността. Scroll/resize не обхождат
-повторно целия DOM. Връщането от скрит таб прави еднократно преоткриване.
-Незасегнатите повърхности, профилите на преспите и непроменените маски се използват
-повторно. При изключени бутони видео защитата не слуша pointer/hover събития.
-При изключени бутони и видео защита DOM наблюдателите се освобождават изцяло.
-
-Fullscreen превключвателят извън fullscreen само променя настройката, без запис
-по Canvas, resize или рестартиране на requestAnimationFrame. Лекият listener за
-fullscreenchange остава необходим и при OFF, за да паузира снега при влизане.
-Запазени са Canvas 2D, 10–150 частици, максимум 60 FPS, delta time, вятърът,
-натрупванията, плавната интензивност и всички настройки/разрешения.
-
-Окончателната проверка на плавността на YouTube Home с активно движение върху
-thumbnails остава ръчна: временният анонимен профил не получава препоръчан feed.
-Предишните отчети за watch страницата не доказват плавност в този сценарий.
-Проверете независимите OFF/само бутони/само видео/само fullscreen комбинации
-извън fullscreen с 10 и 150 частици, после hover previews, режими на плейъра,
-scroll/resize, fullscreen и изключване/повторно включване. След обновяване на
-разширението презаредете YouTube, за да замените стария инжектиран контролер.
-
-### Производителност при динамични бутони и видео
-
-Във v0.0.10 точните 33 проби за контурите са запазени. Общ пространствен
-индекс проверява кои чужди DOM правоъгълници и текстови области могат да
-пресекат горния контур. При възможно закриване се използва точният native
-`elementFromPoint`; когато няма какво да закрива пробата, тази скъпа заявка
-се пропуска. Кандидатите в индекса се обновяват инкрементално, а неговото
-измерване е отложено до действителна нужда. Опашката за промени е ограничена.
-
-Правоъгълниците и computed styles се четат веднъж за обединена DOM фаза и
-се споделят между потребителите. Елементите извън viewport се отхвърлят преди
-visibility/style изчисленията. Layout shifts обновяват закриването само в
-засегнатите области; при липса на такава информация се използва точният общ път.
-
-Generated CSS content, Shadow DOM, недостъпни stylesheets и други неподдържани
-геометрии запазват консервативния native fallback. Това пази точността, но
-ускорението на сложни реални сайтове може да е по-малко от локалния тест.
-Canvas 2D, частиците, вятърът, преспите, маските и всички настройки са запазени.
-
-Методът и сравнителните измервания с реален хардуерно ускорен Chrome са в
-[локалния performance отчет](docs/stress-performance-v0.0.10.md).
-
-### Iframe и YouTube
-
-YouTube (`youtube.com/embed/`, `youtube-nocookie.com/embed/`) и Vimeo embeds
-се разпознават по адреса. Защитата и преспите използват външния правоъгълник
-на iframe; няма достъп или намеса във вътрешния cross-origin плейър.
-Iframe от същия origin с открито `video` също се защитава целият, а DOM му
-се наблюдава за динамично добавяне/премахване на видео.
-
-Произволни непознати cross-origin iframe и видеа в затворен Shadow DOM не
-могат надеждно да бъдат разпознати с настоящите разрешения. `activeTab`
-дава достъп до origin на основния документ, а не произволен iframe origin.
-Източници: [Chrome activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab),
-[MDN iframe](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe),
-[Fullscreen top layer](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API/Guide).
-
-### Причина и корекция на изчезването при hover
-
-Във v0.0.8–v0.0.9 всяка инвалидизация задаваше `dirty`, което спираше
-рисуването на преспите до следващото измерване. Освен това временно
-неуспешен `elementFromPoint` зануляваше `ceiling`, след което `target` и
-`depth` се ограничаваха до нула. Снегът трябваше да се натрупа отново.
-
-Сега кратките промени на видимостта не изтриват историята. Hover/focus и
-style/class промени на познат бутон проверяват само кеширания контрол.
-При непроменена геометрия няма DOM обхождане или пресъздаване на профила.
-Натрупаните количества се запазват и при малки промени в геометрията.
-Реална промяна на радиуси или геометрия
-преизчислява контурите, като запазва натрупаните количества; текущият стил
-и видимост ограничават само рисуването. Функцията за бутони е запазена.
-
-## Експериментално натрупване върху бутони във v0.0.8
-
-Снегът взаимодейства с горните контури на видими `button`, `[role="button"]`,
-бутони `input`, `summary` и връзки, оформени като бутони. Използва DOM
-координати от `getBoundingClientRect()` и CSS радиусите, включително
-елиптични/процентни заобляния. Малки неравномерни преспи растат до 6 CSS px
-(по-малко при ниски бутони). Рисуват се в същия Canvas, извън формата на
-бутона; изрязването защитава текста, иконите и съседните бутони.
-
-Координатите се кешират: няма DOM обхождане или измерване на бутони в
-анимационните кадри. Scroll, resize, DOM промени, промяна на размери,
-зареждане и край на CSS анимации/преходи обновяват кеша, с обединяване на
-събитията през 80 ms. Докато координатите са остарели, снегът по бутоните
-не се рисува и няма сблъсъци с тях. Преспите следват бутоните при скролиране,
-запазват се при връщане на същия бутон в екрана и се освобождават при
-изключване заедно с observers, listeners и отложените обновявания.
-
-Експериментът обработва до 200 видими контроли в текущия документ и
-пропуска закрити/отрязани горни контури. Обикновени текстови връзки,
-завъртени/наклонени контроли, вътрешности на Shadow DOM и iframe документи
-не се обработват. Сложни clip-path форми и непрекъснато CSS движение не са
-пълна физична симулация; позицията се сверява след края на анимацията.
-
-## Ограничение до 60 FPS във v0.0.9
-
-Обновяването на частиците, вятъра, натрупванията и Canvas рисуването се
-изпълняват през поне 1000/60 ms. По-ранните requestAnimationFrame callbacks
-само заявяват следващия callback, без физика или рисуване. В зависимост от
-честотата и разположението на браузърните callbacks реалният FPS може да е
-по-нисък от 60; няма адаптивен FPS.
-
-Движението използва действителния delta time между обработените кадри,
-а не фиксирано разстояние на кадър. Запазена е границата от 100 ms за
-обичайните стъпки. При пауза над 100 ms излишното време се изхвърля: първият
-кадър след забавянето прерисува текущото състояние без скок, нови снежинки
-или внезапно натрупване. Следващите кадри продължават нормално. Няма
-опашка или цикъл за наваксване на пропуснати кадри. Скритият таб отменя
-requestAnimationFrame и нулира часовника за безопасно възобновяване.
-
-Интензивността 10–150, плавните преходи, вятърът и двата вида натрупване са
-запазени. Няма Web Worker, OffscreenCanvas, нови разрешения или библиотеки.
-Независимият E2E тест за click/scroll latency при CPU забавяне се изпълнява
-от Бай Митьо и Еди; тази версия не твърди измерено подобрение на тези метрики.
-
-## Производителност във v0.0.6
-
-Премахнати са цветните низове на всеки кадър: частиците използват общ бял
-цвят и собствена прозрачност. Предишните стойности за поклащането и вятъра
-се преизползват. Координатите на покривката се обновяват при resize,
-установената геометрия се кешира с Path2D, а наситените участъци пропускат
-новите изчисления за натрупване. Геометрията се инвалидира при промяна.
-Прагът за установено натрупване е 0.000001 CSS px. Не се създава Path2D на
-всеки кадър по време на растежа. Resize без промяна на размерите/DPR не
-пресъздава графичния буфер. Кешът се освобождава при изключване.
-
-В отделен headless Chrome: среден callback 0.396 → 0.205 ms; renderer CPU
-22.8% → 24.9% от едно ядро в окончателния тест. CPU икономия не е доказана;
-диапазоните се припокриват, въпреки по-малкото време в callback-а.
-Задържан JS heap след GC и 500 цикъла: 588.1 → 549.5 KiB.
-В скрит таб са измерени 0 animation callbacks. Няма останали Canvas или
-listeners след спиране. Сравнени са реални Canvas пиксели и е изпълнен
-един симулиран час с 3601 resize събития.
-
-Методика, ограничения, възпроизвеждане и сурови резултати:
-[отчет за v0.0.6](docs/performance/v0.0.6.md).
-
-## Подготовка и компилация
-
-Изисква Node.js 22.12+ (или 24 LTS) и npm.
-
-```sh
-npm ci
-npm test
-npm run typecheck
-npm run build
+```powershell
+npm.cmd ci
+npm.cmd test
+npm.cmd run build
 ```
 
-При блокиран npm.ps1 в PowerShell използвайте `npm.cmd` вместо `npm`.
-Production build е в `dist/`; build командата проверява и TypeScript.
+Load `dist/` through chrome://extensions > Developer mode > Load unpacked. Reload the extension and the test page after an update. Chrome blocks injection into restricted pages such as chrome:// pages and the Chrome Web Store.
 
-## Локално инсталиране и тестване в Chrome
+`npm.cmd test` creates a **test-mode** build containing inspection snapshots, then runs the automated suite. `npm.cmd run build` performs TypeScript checks and replaces it with the clean **production** build. Always run the production build last before packaging. Historical diagnostic scripts that inspect Worker state require the test build; they are not shipped.
 
-1. Компилирайте с `npm run build`.
-2. Отворете `chrome://extensions` и включете **Developer mode**.
-3. Изберете **Load unpacked** и папката `dist/`. За вече инсталирано разширение
-   натиснете **Reload** и презаредете тестовата страница.
-4. Отворете стандартна HTTP/HTTPS страница и натиснете иконата SnowTab.
-   Popup трябва да показва изключен сняг и 20 частици при чиста инсталация.
-   Включете превключвателя. На тъмен фон снегът се вижда най-добре.
-5. Проверете различните снежинки и повторната им поява отгоре след долния край.
-   Наблюдавайте индивидуалното поклащане и бавната смяна на общия вятър.
-   В тесен прозорец проверете прехвърлянето през двата странични края.
-   Изчакайте натрупването долу: трябва да расте плавно и неравномерно до 30 CSS px.
-   Скролирайте страницата: покривката трябва да остава в долната част на екрана.
-6. Проверете, че линкове, бутони и скролиране работят под Canvas.
-7. Променете размера на прозореца: снегът трябва да покрива видимата област.
-8. След натрупване преместете плъзгача между 10 и 150: видимият брой се
-   обновява веднага, а снеговалежът се променя постепенно и преспите остават.
-   При увеличение наблюдавайте новите снежинки само отгоре; вече падащите
-   продължават движението си. При намаление изчакайте излишните да достигнат
-   покривката — не трябва да изчезват във въздуха. Преместете плъзгача бързо
-   няколко пъти и проверете достигането на последната зададена стойност.
-   Проверете междинни стойности със стъпка 10 и управление с клавиатурата.
-9. Изключете превключвателя: снегът и Canvas изчезват. Включете отново.
-   Натрупаната покривка трябва да изчезне и да започне от нулата.
-   В DevTools Console `document.querySelectorAll('#snowtab-canvas').length`
-   трябва да връща съответно `1`, `0`, `1`. Повторете бързо няколко пъти.
-   Включете снега в два таба и изключете само в единия: другият запазва снега.
-10. Затворете и отворете popup: превключвателят и броят трябва да съответстват
-    на активния таб. В нов таб се предлага последната запазена интензивност.
-    При изключен сняг сменете интензивността: той трябва да остане изключен.
-    Презаредете страницата: popup трябва да отчете изключен сняг, като
-    запазената интензивност остава достъпна. Проверете и след рестарт на Chrome.
-11. Преминете към друг таб и се върнете: анимацията продължава без скок.
-   За проверка на паузата запишете Performance trace при смяната на табовете:
-   SnowTab не трябва да изпълнява animation callbacks, докато табът е скрит.
-12. Проверете обикновен бутон, заоблен/кръгъл бутон, `[role="button"]` и
-    връзка с фон, оформена като бутон. След падане на снежинки над тях трябва
-    постепенно да се образуват малки преспи без покриване на текста/иконите.
-    Кликването и фокусът с клавиатурата трябва да работят.
-13. Скролирайте страницата и вътрешен контейнер, променете прозореца,
-    покажете/скрийте и добавете/премахнете бутон: снегът трябва да следва
-    актуалните горни контури. Изключете разширението: всички преспи изчезват.
-14. Проверете hover, focus и промяна на цвят/радиус на заснежен бутон:
-    натрупването трябва да остава. Изключете само настройката за бутони:
-    тези преспи изчезват, а долната покривка остава.
-15. Отворете HTML видео с controls и YouTube embed: частици и преспи не
-    трябва да попадат върху картината или контролите. Проверете scroll,
-    resize, движение на плейъра и влизане/излизане от fullscreen. Превключете
-    само защитата на видеото: при изключена настройка снегът преминава отпред.
-16. Затворете/отворете popup и рестартирайте Chrome: трите настройки трябва
-    да се възстановят независимо. Проверете и друг таб с работещ SnowTab.
-17. В реалния youtube.com проверете Normal, Theater и Mini player, скролиране
-    и преминаване към друго видео без презареждане. При включена защита не
-    трябва да има сняг върху целия плейър и контролите; преспите растат над него.
-18. Влезте във fullscreen с настройката за fullscreen OFF: сняг няма.
-    При fullscreen ON и защита OFF сняг се вижда пред видеото; с включена
-    защита плейърът остава чист. Излезте, повторете и проверете един Canvas,
-    работещи контроли и възстановяване на нормалния снеговалеж без скок.
+The release ZIP contains production files only, with manifest.json at its root. See [release preparation and validation](docs/v1.0.0-release.md) for the exact artifact, checksum, checks and store-listing prerequisites. No upload, publication or v1.0.0 release tag is performed by preparing the package.
 
-Chrome забранява инжектирането в защитени страници като `chrome://extensions`
-и Chrome Web Store. Тествайте върху стандартна HTTP/HTTPS страница.
+## Permissions and privacy
 
-## Структура и разрешения
+Only `activeTab`, `scripting` and `storage` are requested. There are no persistent host permissions, automatic content scripts, analytics, accounts, remote assets or remote executable code. The extension initiates no external network requests. Supported video embed addresses are recognized locally; they are not fetched by SnowTab.
 
-- `public/manifest.json` — Manifest V3, копиран в `dist/manifest.json`.
-- `popup.html`, `src/popup.ts`, `src/popup.css` — popup и достъпни контроли.
-- `src/background.ts` — заявки от popup, локално запазване и последователно
-  прилагане на промените към съответния таб.
-- `src/content.ts` — контролер за един Canvas независимо във всеки таб.
-- `src/snow-engine.ts` — частици, вятър, натрупване, resize и пауза при скрит таб.
-- `src/dom-coordinator.ts` — общи наблюдатели, опашка от сигнали и фази за четене/прилагане.
-- `src/occlusion-cache.ts` — пространствен филтър за точните hit-test проби и консервативен fallback.
-- `src/button-snow.ts` — независими кешове за бутони/видео, контури, сблъсъци и преспи.
-- `src/media.ts` — разпознаване на HTML видео и поддържани iframe плейъри.
-- `vite.config.ts` — компилира popup, `background.js` и `content.js` в `dist/`.
-- `tests/snow.test.mjs` — автоматични проверки на компилирания скрипт с
-  изолирани табове и симулирани Canvas, animation frames и DOM events.
-- `tests/control.test.mjs` — popup, запазване, подредба на заявките, реално
-  състояние, интензивност без загуба на преспите и защитени страници.
-- `tests/buttons.test.mjs` — контури, изрязване, динамичен DOM, scroll/resize,
-  липса на DOM четения в кадрите и освобождаване на ресурсите.
-- `tests/fps.test.mjs` — максимум 60 обработени кадъра/секунда, пропуснати
-  callbacks без физика, delta time, забавяне без наваксване и възобновяване.
-- `tests/video.test.mjs` — видео маски, iframe, fullscreen, движение и живи настройки.
-- `tests/coordinator.test.mjs` — общи наблюдатели, фази на обработка, инкрементално
-  видео обновяване, активни преходи и fullscreen без странична работа извън fullscreen.
-- `tests/occlusion.test.mjs` — точност при частично закриване, излизащ текст,
-  динамичен DOM и неподдържани CSS/Shadow DOM случаи.
-- `scripts/profile-stress.mjs` — 30-секундни headed/GPU измервания върху
-  непроменения локален SnowTab-Stress-Test; резултатите се записват в `.benchmark/`.
+Page geometry, CSS properties, text-node presence/geometry and tree-click coordinates are processed locally to place and protect effects. They are not saved as browsing records or sent to a server. Only user preferences are persisted locally. See the [privacy audit](docs/v1.0.0-privacy-audit.md) for precise findings and limitations; it is input for the publisher's future privacy policy, not an already published policy.
 
-Единствените разрешения са `activeTab` (временен достъп след действие на
-потребителя), `scripting` (инжектиране на снеговалежа) и `storage` (локално
-запазване на интензивността). Няма постоянни
-host permissions, автоматични content scripts или мрежови заявки.
+## Release scope
+
+The approved v0.8.2 release tag is the functional baseline. v1.0.0 changes version metadata, documentation and release packaging, and removes test-only inspection endpoints from production bundles. Existing local warning/error messages remain for actual startup/control failures; no per-frame/debug logging is shipped. Historical test screenshots, measurements, scripts and reports remain in the repository but are excluded from the ZIP.
+
+No new runtime dependencies, visual changes, physics changes or default-setting changes are included. Accepted visual defects are intentionally preserved.

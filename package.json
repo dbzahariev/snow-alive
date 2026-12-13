@@ -1,10 +1,10 @@
 {
   "name": "snow-tab",
-  "version": "0.8.2",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vite build && node --test tests/*.test.mjs",
+    "test": "vite build --mode test && node --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json",
     "build": "npm run typecheck && vite build"
   },

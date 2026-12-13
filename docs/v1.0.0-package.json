@@ -1,0 +1,9 @@
+{
+  "path": "C:\\projects\\snow-tab\\releases\\SnowTab-v1.0.0.zip",
+  "bytes": 24599,
+  "sha256": "e38ec8b63dbbfeeb4797eb21990b580057db7701f0dd33ddeba7d8b4da40baa5",
+  "entries": 9,
+  "manifestAtRoot": true,
+  "payloadMatchesAuditedBuild": true,
+  "icon128Present": false
+}

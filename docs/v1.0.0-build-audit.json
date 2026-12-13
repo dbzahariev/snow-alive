@@ -1,0 +1,68 @@
+{
+  "version": "1.0.0",
+  "baseCommit": "08d7a1bb630fe11c10cee0f5a760f08f376491f2",
+  "extensionId": "bchlffakhgapadbcncaoggaogboaaghm",
+  "manifestV3": true,
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "runtimeSourceFilesUnchanged": 18,
+  "popupUnchangedExceptVersion": true,
+  "diagnosticsAbsent": true,
+  "sourceMapsAbsent": true,
+  "externalNetworkPrimitivesAbsent": true,
+  "remoteCodeAbsent": true,
+  "operationalLocalWarningErrors": 3,
+  "icon128Present": false,
+  "storeListingAssetsPending": true,
+  "files": [
+    {
+      "path": "assets/popup-Wkl629h2.css",
+      "bytes": 1540,
+      "sha256": "7cb8d49259b228549e1058942580ee9e0475f37921c0eebe7b5542debf598c0e"
+    },
+    {
+      "path": "background.js",
+      "bytes": 4046,
+      "sha256": "c56fbabfe7a410dea86427ac4a35458a98277d5e498352698318ad215b4de69d"
+    },
+    {
+      "path": "content.js",
+      "bytes": 25564,
+      "sha256": "71653af4420f663b12ff044512c6d54fc0913d2ea9e534acc26346b2eb1a8889"
+    },
+    {
+      "path": "manifest.json",
+      "bytes": 1205,
+      "sha256": "95a38e15d02d7f19ed690ead7df305ca67f20d0f6232495ed9ac4d84a7a74b8f"
+    },
+    {
+      "path": "popup.html",
+      "bytes": 3212,
+      "sha256": "94bf3d84a9ab9e2ea4d49a072b8269af1d87e5411560851d2ca8aeebe1e5493b"
+    },
+    {
+      "path": "popup.js",
+      "bytes": 4268,
+      "sha256": "48b8b4d3ca562fc28f79dcdbda004f06b5457e0c42037ef8eef3b1782136a57d"
+    },
+    {
+      "path": "snow-host.html",
+      "bytes": 343,
+      "sha256": "707d53a155a3400ecfd7ce5767c546ec232e8c4293f21adfffd36d3a2a587dd3"
+    },
+    {
+      "path": "snow-host.js",
+      "bytes": 1037,
+      "sha256": "bbf7db018156f8f08bbf4bb8c7c0c8015ada7aa757a708bb7f9ab83e9172f2bf"
+    },
+    {
+      "path": "snow-worker.js",
+      "bytes": 20734,
+      "sha256": "56e1bb0461a105e59e3600f9ceb45bfa798840bfed8d024ec19c315e4b97a23b"
+    }
+  ],
+  "totalBytes": 61949
+}

@@ -1,0 +1,21 @@
+{
+  "extensionId": "bchlffakhgapadbcncaoggaogboaaghm",
+  "renderer": "worker-offscreen-2d",
+  "chrome": "Chrome/159.0.8154.58",
+  "installedProductionManifest": true,
+  "animatedProductionCanvas": true,
+  "defaultsUnchanged": true,
+  "diagnosticResponseAbsent": true,
+  "settingsLive": true,
+  "blizzardStatusLive": true,
+  "fullscreenRetainedWorker": true,
+  "terminatedOnStop": true,
+  "observedRequests": [
+    "http://127.0.0.1:14054/",
+    "http://127.0.0.1:14054/favicon.ico",
+    "chrome-extension://bchlffakhgapadbcncaoggaogboaaghm/snow-host.html",
+    "chrome-extension://bchlffakhgapadbcncaoggaogboaaghm/snow-worker.js"
+  ],
+  "externalRequests": [],
+  "uncaughtExceptions": []
+}

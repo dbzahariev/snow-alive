@@ -68,7 +68,7 @@ try {
 
   await call('Page.enable');
   await call('Emulation.setDeviceMetricsOverride',{width:1200,height:560,deviceScaleFactor:1,mobile:false});
-  const result=await build({configFile:'vite.config.ts',logLevel:'silent',build:{write:false},plugins:[{
+  const result=await build({configFile:'vite.config.ts',mode:'test',logLevel:'silent',build:{write:false},plugins:[{
     name:'dust-measurement-only',enforce:'pre',transform(code,id){
       if(!id.replaceAll('\\','/').endsWith('/src/snow-dust.ts'))return;
       return code.replace('const desired=Math.floor(capacity*level*snow);',
