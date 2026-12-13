@@ -1,5 +1,5 @@
 {
-  "name": "snow-tab",
+  "name": "snow-alive",
   "version": "1.0.0",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -14,5 +14,13 @@
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dbzahariev/snow-alive.git"
+  },
+  "homepage": "https://dbzahariev.github.io/snow-alive/",
+  "bugs": {
+    "url": "https://github.com/dbzahariev/snow-alive/issues"
   }
 }

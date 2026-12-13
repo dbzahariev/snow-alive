@@ -2,6 +2,10 @@
 
 *Watch winter come alive.*
 
+[GitHub repository](https://github.com/dbzahariev/snow-alive) · [Website and privacy policy](https://dbzahariev.github.io/snow-alive/)
+
+For the existing local checkout, see the [folder rename procedure](docs/local-folder-rename.md).
+
 SnowAlive is a Manifest V3 Chrome extension that adds the approved decorative winter scene to the active HTTP/HTTPS tab. Version 1.0.0 preserves the functionality, rendering, physics and defaults approved in v0.8.2. It is a release-preparation change, not a new effect or visual correction.
 
 ## Features and architecture
