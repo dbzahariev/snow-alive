@@ -70,3 +70,15 @@ The approved SnowAlive name and PNG icons replace the former SnowTab branding. S
 SnowAlive is licensed under the standard [PolyForm Noncommercial License 1.0.0](LICENSE) (`PolyForm-Noncommercial-1.0.0`), without additional restrictions. The full, unchanged license text is copied from the [official PolyForm Project release](https://github.com/polyformproject/polyform-licenses/blob/1.0.0/PolyForm-Noncommercial-1.0.0.md). Third-party dependencies retain their respective licenses.
 
 The SnowAlive logo and corresponding PNG icons were developed specifically for SnowAlive with AI assistance and approved by the project owner.
+
+## Chrome Web Store package
+
+Keep the original release ZIP and local manifest unchanged: their `key` preserves the local development extension ID. Generate the separate Store upload ZIP with:
+
+```powershell
+python scripts/package-store.py
+# Or specify a future approved release archive:
+python scripts/package-store.py releases/SnowAlive-v1.0.0.zip
+```
+
+The default source follows the version in `package.json`. The Store packager automatically removes only the top-level manifest `key`, checks that every other file is byte-identical and all remaining manifest values are unchanged, verifies ZIP integrity, and writes a separate `-store.zip` and SHA-256 file beside the source. It refuses to overwrite an existing Store package. Use the `-store.zip` for Chrome Web Store uploads; it does not change the local extension ID, source archive or release tag.
