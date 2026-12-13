@@ -1,9 +1,9 @@
 {
-  "path": "C:\\projects\\snow-tab\\releases\\SnowTab-v1.0.0.zip",
-  "bytes": 24599,
-  "sha256": "e38ec8b63dbbfeeb4797eb21990b580057db7701f0dd33ddeba7d8b4da40baa5",
-  "entries": 9,
+  "path": "C:\\projects\\snow-tab\\releases\\SnowAlive-v1.0.0.zip",
+  "bytes": 36222,
+  "sha256": "b5c22716136eb2be7c1afda59adf72730703119927d0bff6150dc86d25414d04",
+  "entries": 13,
   "manifestAtRoot": true,
   "payloadMatchesAuditedBuild": true,
-  "icon128Present": false
+  "icon128Present": true
 }

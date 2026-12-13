@@ -65,7 +65,7 @@ function render(state: SnowState): void {
 async function request(message: SnowRequest): Promise<SnowState> {
   const before=blizzardRevision;
   const response: SnowResponse = await chrome.runtime.sendMessage(message);
-  if (!response?.ok) throw new Error(response?.error ?? 'SnowTab не отговаря.');
+  if (!response?.ok) throw new Error(response?.error ?? 'SnowAlive не отговаря.');
   return before===blizzardRevision ? response.state : {...response.state,blizzardActive:confirmed.blizzardActive,blizzardStatus:confirmed.blizzardStatus};
 }
 

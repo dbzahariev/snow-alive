@@ -11,8 +11,8 @@
   "fullscreenRetainedWorker": true,
   "terminatedOnStop": true,
   "observedRequests": [
-    "http://127.0.0.1:14054/",
-    "http://127.0.0.1:14054/favicon.ico",
+    "http://127.0.0.1:6031/",
+    "http://127.0.0.1:6031/favicon.ico",
     "chrome-extension://bchlffakhgapadbcncaoggaogboaaghm/snow-host.html",
     "chrome-extension://bchlffakhgapadbcncaoggaogboaaghm/snow-worker.js"
   ],

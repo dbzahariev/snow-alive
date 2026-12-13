@@ -1,6 +1,8 @@
-# SnowTab v1.0.0 RELEASE
+# SnowAlive v1.0.0 RELEASE
 
-SnowTab is a Manifest V3 Chrome extension that adds the approved decorative winter scene to the active HTTP/HTTPS tab. Version 1.0.0 preserves the functionality, rendering, physics and defaults approved in v0.8.2. It is a release-preparation change, not a new effect or visual correction.
+*Watch winter come alive.*
+
+SnowAlive is a Manifest V3 Chrome extension that adds the approved decorative winter scene to the active HTTP/HTTPS tab. Version 1.0.0 preserves the functionality, rendering, physics and defaults approved in v0.8.2. It is a release-preparation change, not a new effect or visual correction.
 
 ## Features and architecture
 
@@ -49,7 +51,7 @@ The release ZIP contains production files only, with manifest.json at its root. 
 
 ## Permissions and privacy
 
-Only `activeTab`, `scripting` and `storage` are requested. There are no persistent host permissions, automatic content scripts, analytics, accounts, remote assets or remote executable code. The extension initiates no external network requests. Supported video embed addresses are recognized locally; they are not fetched by SnowTab.
+Only `activeTab`, `scripting` and `storage` are requested. There are no persistent host permissions, automatic content scripts, analytics, accounts, remote assets or remote executable code. The extension initiates no external network requests. Supported video embed addresses are recognized locally; they are not fetched by SnowAlive.
 
 Page geometry, CSS properties, text-node presence/geometry and tree-click coordinates are processed locally to place and protect effects. They are not saved as browsing records or sent to a server. Only user preferences are persisted locally. See the [privacy audit](docs/v1.0.0-privacy-audit.md) for precise findings and limitations; it is input for the publisher's future privacy policy, not an already published policy.
 
@@ -57,4 +59,4 @@ Page geometry, CSS properties, text-node presence/geometry and tree-click coordi
 
 The approved v0.8.2 release tag is the functional baseline. v1.0.0 changes version metadata, documentation and release packaging, and removes test-only inspection endpoints from production bundles. Existing local warning/error messages remain for actual startup/control failures; no per-frame/debug logging is shipped. Historical test screenshots, measurements, scripts and reports remain in the repository but are excluded from the ZIP.
 
-No new runtime dependencies, visual changes, physics changes or default-setting changes are included. Accepted visual defects are intentionally preserved.
+The approved SnowAlive name and PNG icons replace the former SnowTab branding. Storage identifiers, extension ID, repository and historical tags remain unchanged. No new runtime dependencies, effect rendering changes, physics changes or default-setting changes are included. Accepted visual defects are intentionally preserved.

@@ -8,15 +8,16 @@
     "scripting",
     "storage"
   ],
-  "runtimeSourceFilesUnchanged": 18,
-  "popupUnchangedExceptVersion": true,
+  "runtimeSourceFilesUnchanged": 17,
+  "popupSourceChangedOnlyProductName": true,
+  "popupUnchangedExceptBrandAndVersion": true,
   "diagnosticsAbsent": true,
   "sourceMapsAbsent": true,
   "externalNetworkPrimitivesAbsent": true,
   "remoteCodeAbsent": true,
   "operationalLocalWarningErrors": 3,
-  "icon128Present": false,
-  "storeListingAssetsPending": true,
+  "icon128Present": true,
+  "approvedPngIconsVerified": true,
   "files": [
     {
       "path": "assets/popup-Wkl629h2.css",
@@ -34,19 +35,39 @@
       "sha256": "71653af4420f663b12ff044512c6d54fc0913d2ea9e534acc26346b2eb1a8889"
     },
     {
+      "path": "icons/icon128.png",
+      "bytes": 6522,
+      "sha256": "053393a30e226d35c06f24447ed6cecb700d8246216cb41b4d276e97bcf71dbf"
+    },
+    {
+      "path": "icons/icon16.png",
+      "bytes": 664,
+      "sha256": "e8e0cddca5cf8d5e36607b686279dbeb0e03fe32f59351ee07ef7e019bbe473e"
+    },
+    {
+      "path": "icons/icon32.png",
+      "bytes": 1483,
+      "sha256": "5593c91190af6996e39732f1ef93894e1566c77d094aba2a52e26177d22ffd77"
+    },
+    {
+      "path": "icons/icon48.png",
+      "bytes": 2427,
+      "sha256": "ba1be441d37c92451f48918a17ea0aee9c55cc1d03bab8395b39f1511e93d555"
+    },
+    {
       "path": "manifest.json",
-      "bytes": 1205,
-      "sha256": "95a38e15d02d7f19ed690ead7df305ca67f20d0f6232495ed9ac4d84a7a74b8f"
+      "bytes": 1518,
+      "sha256": "0b88aac7c687688b91174bd6da7d03246c185c1aa388dd97432e50a394e11539"
     },
     {
       "path": "popup.html",
-      "bytes": 3212,
-      "sha256": "94bf3d84a9ab9e2ea4d49a072b8269af1d87e5411560851d2ca8aeebe1e5493b"
+      "bytes": 3216,
+      "sha256": "86a3984ea99009f35201054da0c94ed0b96fbb4569f6268ac28cc22d8816e2a0"
     },
     {
       "path": "popup.js",
-      "bytes": 4268,
-      "sha256": "48b8b4d3ca562fc28f79dcdbda004f06b5457e0c42037ef8eef3b1782136a57d"
+      "bytes": 4270,
+      "sha256": "086bdb21be21e148a2d04069f6061e9843cbde8f67218b86eb0ded7997f85548"
     },
     {
       "path": "snow-host.html",
@@ -64,5 +85,5 @@
       "sha256": "56e1bb0461a105e59e3600f9ceb45bfa798840bfed8d024ec19c315e4b97a23b"
     }
   ],
-  "totalBytes": 61949
+  "totalBytes": 73364
 }
