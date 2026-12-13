@@ -42,3 +42,38 @@ test('live Worker weather keeps ground, count, multiplier, buffers and DOM work;
  page.update({dynamicWeather:false});assert.equal(page.inspect().weather.wind,0);
  assert.deepEqual(page.domReads(),reads);page.backingBuffers().forEach((b,i)=>assert.equal(b,buffers[i]));page.update({enabled:false});
 });
+
+
+test('accumulation multiplier scales only calm/moderate durations, including live changes, with visible unscaled gusts',()=>{
+ for(const multiplier of [0,0.5,1,1.5,3,10]){
+  const weather=factory(()=>0.5);weather.enable(true);let elapsed=0,stage=0,release=0,previous=0;
+  const durations=[30/Math.max(1,multiplier),17.5/Math.max(1,multiplier),4.5];
+  for(let i=0;i<10000 && stage<3;i++){
+   const frame=weather.step(0.01,multiplier),state=weather.inspect();elapsed+=0.01;
+   assert.ok(Math.abs(frame.wind-previous)<0.06,'compressed transitions remain smooth');previous=frame.wind;
+   if(frame.shed){release++;assert.ok(Math.abs(frame.wind)>0.55,'gust reaches a clearly visible strength before shedding');}
+   if(state.stage!==stage%3){assert.ok(Math.abs(elapsed-durations[stage])<0.021,`${multiplier}x stage ${stage}: ${elapsed}`);elapsed=0;stage++;}
+  }
+  assert.equal(stage,3);assert.equal(release,1);
+ }
+ const weather=factory(()=>0.5);weather.enable(true);
+ for(let i=0;i<100;i++)weather.step(0.1,1);
+ const before=weather.inspect();weather.step(0,10);
+ assert.equal(weather.inspect().wind,before.wind,'live multiplier changes do not jump wind');
+ assert.equal(weather.inspect().phaseTime,before.phaseTime,'live changes preserve completed phase progress');
+ for(let i=0;i<21;i++)weather.step(0.1,10);
+ assert.equal(weather.inspect().stage,1,'remaining calm period immediately uses the new multiplier');
+});
+
+test('Worker receives the live accumulation multiplier without changing blizzard durations',()=>{
+ const page=tab();page.click();page.update({dynamicWeather:true,accumulationSpeed:1});page.tick(0);
+ const duration=page.inspect().weather.duration;page.update({accumulationSpeed:10});page.tick(100);
+ assert.ok(Math.abs(page.inspect().weather.duration-duration/10)<1e-8);
+ assert.ok(Math.abs(page.inspect().weather.phaseTime-1)<1e-8);
+ page.update({accumulationSpeed:0});page.tick(200);
+ assert.equal(page.inspect().weather.duration,duration);
+ page.update({triggerBlizzard:true});assert.equal(page.state().blizzardStatus.duration,2.5);
+ const paused=page.inspect().weather.phaseTime;
+ page.tick(300);assert.equal(page.inspect().weather.phaseTime,paused);
+ page.update({enabled:false});
+});

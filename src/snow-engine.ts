@@ -358,7 +358,7 @@ function startSnow(canvas: OffscreenCanvas, initial: Extract<Command, {type:'ini
     }
     const storm=blizzard.step(seconds);
     if(storm.ended)weather.reset();
-    const breeze=storm.active?{wind:0,fallScale:1,shed:false}:weather.step(storm.ended?0:seconds);
+    const breeze=storm.active?{wind:0,fallScale:1,shed:false}:weather.step(storm.ended?0:seconds,accumulationSpeed);
     if(breeze.shed)trees.shed(0.35,breeze.wind);
     if(storm.shed)trees.shed();
     if(storm.erosion>0){
