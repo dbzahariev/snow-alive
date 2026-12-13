@@ -26,17 +26,17 @@ export function createSnowDust() {
         let attempts=0;
         while(emission>=1 && count<desired && attempts++<capacity){
           emission--;const x=random()*width;if(ground(x)<0.3)continue;
-          const p=pool![count++];p.x=x;p.lift=2+random()*11;p.phase=random()*Math.PI*2;
-          p.age=0;p.life=0.8+random()*1.1;p.size=1.5+random()*1.5;p.speed=0.7+random()*0.6;
+          const p=pool![count++];p.x=x;p.lift=4+random()*14;p.phase=random()*Math.PI*2;
+          p.age=0;p.life=0.8+random()*1.1;p.size=3+random()*3;p.speed=0.7+random()*0.6;
         }
       }else emission=0;
       let i=0;
       while(i<count){
         const p=pool![i];p.age+=seconds;
-        p.x+=wind*(160+p.speed*90)*seconds;
+        p.x+=wind*(220+p.speed*130)*seconds;
         if(p.age>=p.life || p.x<0 || p.x>width){const last=pool![--count];pool![count]=p;pool![i]=last;continue;}
         const depth=ground(p.x),fade=Math.min(1,p.age/0.22,(p.life-p.age)/0.3);
-        ctx.globalAlpha=Math.max(0,fade)*Math.min(0.42,level*0.5)*Math.min(1,depth/6);
+        ctx.globalAlpha=Math.max(0,fade)*Math.min(0.78,level)*Math.min(1,depth/6);
         if(ctx.globalAlpha>0.001){
           const y=height-depth-p.lift+Math.sin(p.phase+p.age*3)*1.6;
           ctx.drawImage(sprite!,p.x-p.size/2,y-p.size/4,p.size,p.size/2);drawn++;
